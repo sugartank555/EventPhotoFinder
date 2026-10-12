@@ -18,11 +18,15 @@ public sealed class ShareLinkService
         _options = options.Value;
     }
     public static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    public static bool IsCustomSlug(string slug) => slug.Length is >= 3 and <= 80
+        && Regex.IsMatch(slug, @"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
+        && !(slug.Length == 64 && slug.All(Uri.IsHexDigit));
     public void Rotate(Album album)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         album.MaChiaSeMaHoa = Hash(token);
         album.MaChiaSeBaoVe = _protector.Protect(token);
+        album.DuoiLinkChiaSe = null;
         album.NgayCapNhat = DateTime.UtcNow;
     }
     public string? GetLink(Album album)
@@ -33,7 +37,9 @@ public sealed class ShareLinkService
         {
             var token = _protector.Unprotect(album.MaChiaSeBaoVe);
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(Hash(token)), Encoding.UTF8.GetBytes(album.MaChiaSeMaHoa))) return null;
-            return $"{origin.GetLeftPart(UriPartial.Authority)}/a/{token}";
+            var suffix = album.DuoiLinkChiaSe;
+            if (suffix != null && !IsCustomSlug(suffix)) return null;
+            return $"{origin.GetLeftPart(UriPartial.Authority)}/a/{suffix ?? token}";
         }
         catch (CryptographicException) { return null; }
     }

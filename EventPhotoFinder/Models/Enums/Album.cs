@@ -42,6 +42,9 @@ public class Album
 
     public string? MaChiaSeBaoVe { get; set; }
 
+    [MaxLength(80)]
+    public string? DuoiLinkChiaSe { get; set; }
+
     public string? MatKhauAlbumMaHoa { get; set; }
 
     public bool ChoPhepTaiAnh { get; set; } = true;

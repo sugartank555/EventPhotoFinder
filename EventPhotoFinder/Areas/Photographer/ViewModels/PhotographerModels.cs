@@ -95,6 +95,7 @@ public class ChiaSeVM
     public Album Album { get; set; } = null!;
     public string? Link { get; set; }
     public bool VisitorDaCauHinh { get; set; }
+    public string? DuoiLink { get; set; }
 }
 public class GoiDichVuVM
 {

@@ -112,6 +112,11 @@ public class UngDungDbContext : DbContext
             .HasIndex(x => x.MaChiaSeMaHoa)
             .IsUnique();
 
+        modelBuilder.Entity<Album>()
+            .HasIndex(x => x.DuoiLinkChiaSe)
+            .IsUnique()
+            .HasFilter("[DuoiLinkChiaSe] IS NOT NULL");
+
         // Index tìm kiếm
         modelBuilder.Entity<Album>()
             .HasIndex(x => new { x.StudioId, x.NgayTao });

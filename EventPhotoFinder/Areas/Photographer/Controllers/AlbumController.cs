@@ -102,7 +102,22 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
     [HttpGet] public async Task<IActionResult> ChiaSe(int id, CancellationToken ct)
     {
         var album = await LayAlbumAsync(id, ct); if (album == null) return NotFound();
-        return View(new ChiaSeVM { Album = album, Link = PhotographerUi.ConHieuLuc(album) ? links.GetLink(album) : null, VisitorDaCauHinh = options.Value.VisitorEnabled });
+        return View(new ChiaSeVM { Album = album, Link = PhotographerUi.ConHieuLuc(album) ? links.GetLink(album) : null, VisitorDaCauHinh = options.Value.VisitorEnabled, DuoiLink = album.DuoiLinkChiaSe });
+    }
+    [HttpPost] public async Task<IActionResult> LuuDuoiLink(int id, string? duoiLink, CancellationToken ct)
+    {
+        var album = await LayAlbumAsync(id, ct); if (album == null) return NotFound();
+        try
+        {
+            await albums.SetShareSlugAsync(StudioId, id, duoiLink, ct);
+            TempData["ThanhCong"] = "Đã lưu đuôi link chia sẻ. Link và mã QR đã được cập nhật.";
+            return RedirectToAction(nameof(ChiaSe), new { id });
+        }
+        catch (PhotographerException ex)
+        {
+            ModelState.AddModelError(nameof(ChiaSeVM.DuoiLink), ex.Message);
+            return View("ChiaSe", new ChiaSeVM { Album = album, Link = PhotographerUi.ConHieuLuc(album) ? links.GetLink(album) : null, VisitorDaCauHinh = options.Value.VisitorEnabled, DuoiLink = duoiLink });
+        }
     }
     [HttpGet] public async Task<IActionResult> MaQr(int id, bool taiVe = false, CancellationToken ct = default)
     {

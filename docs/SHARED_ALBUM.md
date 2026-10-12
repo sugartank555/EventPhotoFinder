@@ -1,8 +1,10 @@
 # Trang khách truy cập album chia sẻ
 
-Link và QR hiện có `/a/{token}` mở trang khách không cần tài khoản. Không cần thay cấu trúc database. `Photographer:VisitorEnabled` đã bật trong Development và mặc định của ứng dụng. Đặt `Photographer:PublicBaseUrl` thành origin HTTPS thực tế khi triển khai; khi thử tại máy dùng `https://localhost:7267`.
+Link và QR `/a/{token}` hoặc `/a/{duoi-link}` mở trang khách không cần tài khoản. Tính năng đuôi link tùy chỉnh cần migration `DuoiLinkChiaSeAlbum` (cột nullable và unique index có bộ lọc); album đang có vẫn dùng link tự động. `Photographer:VisitorEnabled` đã bật trong Development và mặc định của ứng dụng. Đặt `Photographer:PublicBaseUrl` thành origin HTTPS thực tế khi triển khai; khi thử tại máy dùng `https://localhost:7267`.
 
-- Trong Photographer → Album → Chia sẻ, sao chép link hoặc quét QR. Có thể thử bằng cửa sổ ẩn danh.
+- Trong Photographer → Album → Chia sẻ, nhập **Đuôi link tùy chỉnh** rồi chọn **Lưu đuôi link**. Cho phép 3–80 ký tự chữ ASCII, số và dấu gạch ngang; đầu/cuối phải là chữ hoặc số, chữ hoa được chuẩn hóa thành chữ thường. Không cho dùng dạng token hex 64 ký tự. Tên không được trùng với album khác, được bảo đảm bằng unique index và khóa trên SQL Server.
+- Đổi đuôi link sẽ thu hồi link/QR và quyền mở khóa cũ, giữ nguyên mật khẩu, quyền và hạn album. Lưu lại cùng tên không thu hồi link. Để trống để quay về link tự động mới; **Thu hồi & tạo link mới** cũng xóa đuôi tùy chỉnh. Link và QR đều lấy cùng địa chỉ đã lưu.
+- Sao chép link hoặc quét QR. Có thể thử bằng cửa sổ ẩn danh.
 - Album có mật khẩu yêu cầu mở khóa trước khi xem ảnh hoặc tìm khuôn mặt.
 - Quyền xem toàn bộ: hiển thị ảnh nhập thành công, phân trang 48 ảnh. Quyền chỉ xem ảnh theo người: chưa hiển thị ảnh cho đến khi selfie khớp.
 - Tìm khuôn mặt dùng YuNet/SFace và ngưỡng máy chủ, yêu cầu gói đang hoạt động có tính năng này. Không cho khách điều chỉnh ngưỡng để mở rộng quyền tùy ý. Selfie không lưu lâu dài; có thể dùng bộ đệm multipart tạm trong request.
@@ -15,3 +17,13 @@ Link và QR hiện có `/a/{token}` mở trang khách không cần tài khoản.
 Kiểm thử tích hợp: khách ẩn danh, mật khẩu sai/đúng/đổi mật khẩu, link bị thu hồi, hết hạn, ảnh album khác, cookie giả, chỉ xem kết quả khớp, quyền tải/ZIP, CSRF và giới hạn thử mật khẩu. Test nhận diện dùng engine giả để kiểm tra quyền; không thay thế đánh giá độ chính xác model với ảnh thật.
 
 Album mới mặc định bật xem toàn bộ ảnh. Link gốc mở thư viện đầy đủ; kết quả lọc được mở với `?filtered=true`. Phân trang giữ chế độ lọc, nút Xem tất cả ảnh trả về thư viện đầy đủ. Album cũ vẫn giữ quyền đã lưu trong database cho đến khi chủ studio bật Xem toàn bộ ảnh trong phần chỉnh sửa album.
+
+## Migration đuôi link tùy chỉnh
+
+Chạy trước khi khởi động phiên bản có ô tùy chỉnh trên database triển khai:
+
+```powershell
+dotnet ef database update --project EventPhotoFinder --startup-project EventPhotoFinder
+```
+
+Có thể dùng script idempotent `deploy/sql/custom-share-slug.sql` thay cho EF CLI. Migration không thay mã chia sẻ của album hiện có.

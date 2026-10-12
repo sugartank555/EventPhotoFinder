@@ -15,10 +15,12 @@ public sealed class SharedAlbumAccess(UngDungDbContext db,IDataProtectionProvide
     private readonly IDataProtector protector=protection.CreateProtector("EventPhotoFinder.VisitorAccess.v1");
     public async Task<Album?> FindAsync(string token,CancellationToken ct)
     {
-        if(!options.Value.VisitorEnabled || token.Length!=64 || !token.All(Uri.IsHexDigit))return null;
-        var hash=ShareLinkService.Hash(token);
+        if(!options.Value.VisitorEnabled)return null;
+        var generated = token.Length == 64 && token.All(Uri.IsHexDigit);
+        if (!generated && !ShareLinkService.IsCustomSlug(token)) return null;
+        var hash = generated ? ShareLinkService.Hash(token) : null;
         return await db.Albums.AsNoTracking().Include(a=>a.Studio).ThenInclude(s=>s.NguoiDung)
-            .FirstOrDefaultAsync(a=>a.MaChiaSeMaHoa==hash && a.NgayHetHan>DateTime.UtcNow && a.TrangThai!=TrangThaiAlbum.DangXoa && a.TrangThai!=TrangThaiAlbum.HetHan && a.Studio.NguoiDung.DangHoatDong && a.Studio.NguoiDung.VaiTro==VaiTroNguoiDung.ThoAnh,ct);
+            .FirstOrDefaultAsync(a=>(generated ? a.MaChiaSeMaHoa==hash : a.DuoiLinkChiaSe==token) && a.NgayHetHan>DateTime.UtcNow && a.TrangThai!=TrangThaiAlbum.DangXoa && a.TrangThai!=TrangThaiAlbum.HetHan && a.Studio.NguoiDung.DangHoatDong && a.Studio.NguoiDung.VaiTro==VaiTroNguoiDung.ThoAnh,ct);
     }
     public static string Revision(Album a)=>ShareLinkService.Hash($"{a.MaChiaSeMaHoa}|{a.MatKhauAlbumMaHoa}|{a.ChoPhepXemTatCaAnh}|{a.ChoPhepTaiAnh}");
     private static string CookieName(Album a)=>"EPF.Album."+a.MaChiaSeMaHoa[..16];

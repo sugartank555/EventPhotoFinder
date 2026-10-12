@@ -92,6 +92,29 @@ public sealed class PhotographerAlbumService(UngDungDbContext db, ShareLinkServi
         var album = await OwnedAsync(studioId, id, ct); RequireActive(album); links.Rotate(album);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
     }
+    public async Task SetShareSlugAsync(int studioId, int id, string? suffix, CancellationToken ct)
+    {
+        suffix = suffix?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(suffix)) suffix = null;
+        if (suffix != null && !ShareLinkService.IsCustomSlug(suffix))
+            throw new PhotographerException("Đuôi link cần 3–80 ký tự, chỉ gồm chữ không dấu, số và dấu gạch ngang; bắt đầu và kết thúc bằng chữ hoặc số. Không dùng chuỗi mã chia sẻ 64 ký tự.");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await LockAsync($"photographer:album:{id}", ct);
+        if (suffix != null) await LockAsync($"photographer:share-slug:{suffix}", ct);
+        var album = await OwnedAsync(studioId, id, ct);
+        RequireActive(album);
+        if (album.DuoiLinkChiaSe == suffix) return;
+        if (suffix != null && await db.Albums.AnyAsync(x => x.Id != id && x.DuoiLinkChiaSe == suffix, ct))
+            throw new PhotographerException("Đuôi link này đã được sử dụng. Vui lòng chọn tên khác.");
+        links.Rotate(album);
+        album.DuoiLinkChiaSe = suffix;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            throw new PhotographerException("Đuôi link này đã được sử dụng. Vui lòng chọn tên khác.");
+        }
+        await tx.CommitAsync(ct);
+    }
     public async Task SetCoverAsync(int studioId, int id, int photoId, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
