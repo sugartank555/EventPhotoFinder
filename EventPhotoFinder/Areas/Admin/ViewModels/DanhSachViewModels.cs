@@ -1,0 +1,8 @@
+using EventPhotoFinder.Models.Enums;
+namespace EventPhotoFinder.Areas.Admin.ViewModels;
+public class AlbumTomTat { public int Id {get;set;} public string TenAlbum {get;set;} = ""; public int StudioId {get;set;} public string TenStudio {get;set;} = ""; public TrangThaiAlbum TrangThai {get;set;} public DateTime NgayHetHan {get;set;} public int SoAnh {get;set;} public DateTime NgayTao {get;set;} }
+public class NguoiDungTomTat { public int Id {get;set;} public string HoTen {get;set;} = ""; public string Email {get;set;} = ""; public bool DangHoatDong {get;set;} public DateTime NgayTao {get;set;} public string? TenStudio {get;set;} }
+public class StudioTomTat { public int Id {get;set;} public string TenStudio {get;set;} = ""; public string? ThongTinLienHe {get;set;} public int NguoiDungId {get;set;} public string Email {get;set;} = ""; public bool KichHoat {get;set;} public int SoAlbum {get;set;} }
+public class CongViecTomTat { public long Id {get;set;} public int AlbumId {get;set;} public string TenAlbum {get;set;} = ""; public int? HinhAnhId {get;set;} public LoaiCongViec LoaiCongViec {get;set;} public TrangThaiCongViec TrangThai {get;set;} public int SoLanThu {get;set;} public int SoLanThuToiDa {get;set;} public int TienDo {get;set;} public string? MaLoi {get;set;} public string? NoiDungLoi {get;set;} public DateTime NgayTao {get;set;} }
+public class BangDieuKhienVm { public int TongThoAnh {get;set;} public int TongStudio {get;set;} public int TongAlbum {get;set;} public int AlbumDangHoatDong {get;set;} public int TongAnh {get;set;} public int CongViecLoi {get;set;} public List<AlbumTomTat> AlbumMoi {get;set;} = new(); }
+public class LuaChonVm { public int Id {get;set;} public string Ten {get;set;} = ""; }

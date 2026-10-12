@@ -1,0 +1,11 @@
+@model PhanTrangVM
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    string PageUrl(int page) {
+        var query = Context.Request.Query.ToDictionary(x => x.Key, x => (string?)x.Value.ToString());
+        query["trang"] = page.ToString();
+        return QueryHelpers.AddQueryString(Context.Request.PathBase + Context.Request.Path, query);
+    }
+}
+<div class="list-footer"><span>@Model.Tong kết quả · Trang @Model.Trang / @Model.SoTrang</span>@if(Model.SoTrang > 1){<nav aria-label="Phân trang"><ul class="pagination mb-0">@if(Model.Trang > 1){<li class="page-item"><a class="page-link" href="@PageUrl(Model.Trang - 1)" aria-label="Trang trước">←</a></li>}@for(var page = Math.Max(1,Model.Trang-2);page<=Math.Min(Model.SoTrang,Model.Trang+2);page++){<li class="page-item @(page == Model.Trang ? "active" : "")"><a class="page-link" href="@PageUrl(page)" aria-current="@(page == Model.Trang ? "page" : null)">@(page)</a></li>}@if(Model.Trang < Model.SoTrang){<li class="page-item"><a class="page-link" href="@PageUrl(Model.Trang + 1)" aria-label="Trang sau">→</a></li>}</ul></nav>}</div>
+

@@ -1,0 +1,152 @@
+using System.Security.Claims;
+using EventPhotoFinder.Data;
+using EventPhotoFinder.Models;
+using EventPhotoFinder.Models.Enums;
+using EventPhotoFinder.ViewModels;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EventPhotoFinder.Controllers;
+
+[Route("TaiKhoan")]
+public class TaiKhoanController : Controller
+{
+    private readonly UngDungDbContext _db;
+    private readonly PasswordHasher<NguoiDung> _hasher = new();
+
+    public TaiKhoanController(UngDungDbContext db) => _db = db;
+
+    [AllowAnonymous]
+    [HttpGet("DangNhap")]
+    public IActionResult DangNhap(string? returnUrl = null)
+    {
+        if (User.Identity?.IsAuthenticated == true) return ChuyenTheoVaiTro();
+        return View(new DangNhapViewModel { ReturnUrl = returnUrl });
+    }
+
+    [AllowAnonymous]
+    [HttpPost("DangNhap")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DangNhap(DangNhapViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var user = await _db.NguoiDungs.SingleOrDefaultAsync(x => x.Email == email);
+        var ketQua = user is null
+            ? PasswordVerificationResult.Failed
+            : _hasher.VerifyHashedPassword(user, user.MatKhauMaHoa, model.MatKhau);
+
+        if (user is null || !user.DangHoatDong || ketQua == PasswordVerificationResult.Failed)
+        {
+            ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
+            return View(model);
+        }
+
+        if (ketQua == PasswordVerificationResult.SuccessRehashNeeded)
+            user.MatKhauMaHoa = _hasher.HashPassword(user, model.MatKhau);
+
+        user.LanDangNhapCuoi = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.HoTen),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.VaiTro.ToString()),
+            new("AuthVersion", user.PhienBanXacThuc.ToString())
+        };
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            claims, CookieAuthenticationDefaults.AuthenticationScheme));
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = model.GhiNho,
+                AllowRefresh = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(2)
+            });
+
+        if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+            return LocalRedirect(model.ReturnUrl);
+
+        return user.VaiTro == VaiTroNguoiDung.QuanTriVien
+            ? RedirectToAction("Index", "BangDieuKhien", new { area = "Admin" })
+            : RedirectToAction("Index", "BangDieuKhien", new { area = "Photographer" });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("DangKy")]
+    public IActionResult DangKy()
+    {
+        if (User.Identity?.IsAuthenticated == true) return ChuyenTheoVaiTro();
+        return View(new DangKyViewModel());
+    }
+
+    [AllowAnonymous]
+    [HttpPost("DangKy")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DangKy(DangKyViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        if (await _db.NguoiDungs.AnyAsync(x => x.Email == email))
+        {
+            ModelState.AddModelError(nameof(model.Email), "Email này đã được sử dụng.");
+            return View(model);
+        }
+
+        var user = new NguoiDung
+        {
+            HoTen = model.HoTen.Trim(),
+            Email = email,
+            VaiTro = VaiTroNguoiDung.ThoAnh,
+            DangHoatDong = true,
+            PhienBanXacThuc = 1,
+            NgayTao = DateTime.UtcNow
+        };
+        user.MatKhauMaHoa = _hasher.HashPassword(user, model.MatKhau);
+        var studio = new Studio { TenStudio = model.TenStudio.Trim(), NguoiDung = user };
+        _db.Studios.Add(studio);
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Ràng buộc unique Email vẫn bảo vệ khi có hai request đăng ký đồng thời.
+            ModelState.AddModelError(nameof(model.Email), "Không thể tạo tài khoản. Email có thể đã được sử dụng.");
+            return View(model);
+        }
+
+        TempData["ThongBao"] = "Đăng ký thành công! Hãy đăng nhập để tiếp tục.";
+        return RedirectToAction(nameof(DangNhap));
+    }
+
+    [Authorize]
+    [HttpPost("DangXuat")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DangXuat()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction(nameof(DangNhap));
+    }
+
+    [AllowAnonymous]
+    [HttpGet("TuChoiTruyCap")]
+    public IActionResult TuChoiTruyCap() => View();
+
+    private IActionResult ChuyenTheoVaiTro() => User.IsInRole("QuanTriVien")
+        ? RedirectToAction("Index", "BangDieuKhien", new { area = "Admin" })
+        : RedirectToAction("Index", "BangDieuKhien", new { area = "Photographer" });
+}

@@ -1,0 +1,109 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Options;
+namespace EventPhotoFinder.Services.GoogleDrive;
+public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptions> options) : IGoogleDriveClient
+{
+    private HttpRequestMessage Request(string path, string id, string? key)
+    {
+        if (string.IsNullOrWhiteSpace(options.Value.ApiKey)) throw new DriveException("DRIVE_NOT_CONFIGURED", "Chưa cấu hình Google Drive API key trên máy chủ. Vui lòng cấu hình GoogleDrive:ApiKey.");
+        if (!Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,200}$") || key != null && !Regex.IsMatch(key, "^[A-Za-z0-9_-]{1,500}$")) throw new DriveException("DRIVE_BAD_ID", "Mã thư mục hoặc resource key không hợp lệ.");
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/drive/v3/" + path);
+        request.Headers.Add("X-Goog-Api-Key", options.Value.ApiKey);
+        if (!string.IsNullOrEmpty(key)) request.Headers.Add("X-Goog-Drive-Resource-Keys", $"{id}/{key}");
+        return request;
+    }
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        HttpResponseMessage response;
+        try { response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct); }
+        catch (HttpRequestException) { throw new DriveException("DRIVE_NETWORK", "Không kết nối được Google Drive. Hệ thống sẽ thử lại.", true); }
+        if (response.IsSuccessStatusCode) return response;
+        var status = response.StatusCode;
+        var body = await response.Content.ReadAsStringAsync(ct);
+        response.Dispose();
+        if ((int)status == 429 || (int)status >= 500 || body.Contains("rateLimitExceeded") || body.Contains("userRateLimitExceeded")) throw new DriveException("DRIVE_QUOTA", "Google Drive đang giới hạn lượt tải. Hệ thống sẽ thử lại sau.", true);
+        if(body.Contains("API_KEY_IP_ADDRESS_BLOCKED"))throw new DriveException("DRIVE_KEY_IP_BLOCKED","Google đang chặn IP máy chủ. Thêm IP public của VPS vào danh sách IP được phép dùng Google Drive API key.");
+        if(body.Contains("API_KEY_HTTP_REFERRER_BLOCKED"))throw new DriveException("DRIVE_KEY_REFERRER_BLOCKED","API key đang giới hạn theo website, nhưng ảnh được tải từ máy chủ. Dùng API key cho máy chủ với giới hạn IP của VPS.");
+        if(body.Contains("API_KEY_SERVICE_BLOCKED"))throw new DriveException("DRIVE_KEY_SERVICE_BLOCKED","API key chưa cho phép Google Drive API. Kiểm tra API restrictions của khóa trên Google Cloud.");
+        if (body.Contains("API_KEY_INVALID") || body.Contains("keyInvalid") || body.Contains("accessNotConfigured") || body.Contains("SERVICE_DISABLED")) throw new DriveException("DRIVE_API_KEY", "API key không hợp lệ hoặc Google Drive API chưa được bật.");
+        if (status is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.NotFound) throw new DriveException("DRIVE_ACCESS", "Không truy cập được nguồn ảnh. Kiểm tra quyền 'Bất kỳ ai có liên kết', quyền tải xuống và resource key.");
+        throw new DriveException("DRIVE_REQUEST", "Google Drive không chấp nhận yêu cầu. Kiểm tra liên kết thư mục và cấu hình API.");
+    }
+    public async Task CheckFolderAsync(string id, string? resourceKey, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(60)); ct = timeout.Token;
+        using var request = Request($"files/{Uri.EscapeDataString(id)}?fields=id,mimeType,trashed", id, resourceKey);
+        using var response = await SendAsync(request, ct);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        if (Text(json.RootElement, "mimeType") != "application/vnd.google-apps.folder" || json.RootElement.TryGetProperty("trashed", out var trashed) && trashed.GetBoolean()) throw new DriveException("DRIVE_NOT_FOLDER", "Liên kết không phải thư mục Google Drive đang hoạt động.");
+    }
+    public async Task<DrivePage> ListAsync(string id, string? resourceKey, string? pageToken, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(60)); ct = timeout.Token;
+        var query = Uri.EscapeDataString($"'{id}' in parents and trashed = false and (mimeType = 'image/jpeg' or mimeType = 'image/png')");
+        var path = $"files?q={query}&pageSize=100&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,size,resourceKey,version,md5Checksum,modifiedTime,thumbnailLink,capabilities(canDownload))";
+        if (pageToken != null) path += "&pageToken=" + Uri.EscapeDataString(pageToken);
+        using var request = Request(path, id, resourceKey);
+        using var response = await SendAsync(request, ct);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        if (json.RootElement.TryGetProperty("incompleteSearch", out var incomplete) && incomplete.GetBoolean()) throw new DriveException("DRIVE_INCOMPLETE", "Drive trả về danh sách chưa đầy đủ. Hệ thống sẽ thử lại.", true);
+        var images = new List<DriveImage>();
+        foreach (var file in json.RootElement.GetProperty("files").EnumerateArray())
+        {
+            var canDownload = !file.TryGetProperty("capabilities", out var cap) || !cap.TryGetProperty("canDownload", out var can) || can.GetBoolean();
+            images.Add(new DriveImage(Text(file,"id")!, Text(file,"name") ?? "Ảnh", Text(file,"mimeType")!, long.TryParse(Text(file,"size"), out var size) ? size : 0, Text(file,"resourceKey"), Text(file,"version"), Text(file,"md5Checksum"), DateTime.TryParse(Text(file,"modifiedTime"), null, System.Globalization.DateTimeStyles.AdjustToUniversal, out var modified) ? modified : null, canDownload, Text(file,"thumbnailLink")));
+        }
+        return new DrivePage(images, Text(json.RootElement,"nextPageToken"));
+    }
+    // Drive thumbnail URLs expire. Consume them on the server; never persist or expose them.
+    public async Task<byte[]?> DownloadThumbnailAsync(DriveImage file, CancellationToken ct)
+    {
+        if (!file.CanDownload || !Uri.TryCreate(file.ThumbnailLink, UriKind.Absolute, out var url) ||
+            url.Scheme != "https" || !url.IsDefaultPort || url.UserInfo.Length != 0 ||
+            !(url.Host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase) || url.Host.Equals("googleusercontent.com", StringComparison.OrdinalIgnoreCase))) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            // No API key or resource-key headers are forwarded to the image host.
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > 2 * 1024 * 1024 ||
+                response.Content.Headers.ContentType?.MediaType is not ("image/jpeg" or "image/png")) return null;
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
+            using var memory = new MemoryStream(); var buffer = new byte[32768]; int count;
+            while ((count = await stream.ReadAsync(buffer, timeout.Token)) > 0)
+            {
+                if (memory.Length + count > 2 * 1024 * 1024) return null;
+                await memory.WriteAsync(buffer.AsMemory(0,count), timeout.Token);
+            }
+            return memory.ToArray();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (HttpRequestException) { return null; }
+        catch (IOException) { return null; }
+    }
+    public async Task<byte[]> DownloadAsync(DriveImage file, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(180)); ct = timeout.Token;
+        var limit = Math.Clamp(options.Value.MaxFileMegabytes, 1, 200) * 1024L * 1024;
+        if (!file.CanDownload) throw new DriveException("DRIVE_DOWNLOAD_DISABLED", "Chủ sở hữu đã tắt quyền tải ảnh.");
+        if (file.Size > limit) throw new DriveException("IMAGE_TOO_LARGE", $"Ảnh vượt giới hạn {limit / 1024 / 1024} MB.");
+        using var request = Request($"files/{Uri.EscapeDataString(file.Id)}?alt=media", file.Id, file.ResourceKey);
+        using var response = await SendAsync(request, ct);
+        if (response.Content.Headers.ContentLength > limit) throw new DriveException("IMAGE_TOO_LARGE", "Ảnh vượt dung lượng cho phép.");
+        var mime = response.Content.Headers.ContentType?.MediaType;
+        if (mime is not ("image/jpeg" or "image/png" or "application/octet-stream")) throw new DriveException("IMAGE_TYPE", "Drive không trả về ảnh JPEG/PNG.");
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var memory = new MemoryStream(); var buffer = new byte[65536]; int read;
+        while ((read = await stream.ReadAsync(buffer, ct)) > 0)
+        { if (memory.Length + read > limit) throw new DriveException("IMAGE_TOO_LARGE", "Ảnh vượt dung lượng cho phép."); await memory.WriteAsync(buffer.AsMemory(0,read), ct); }
+        return memory.ToArray();
+    }
+    private static string? Text(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString() : null;
+}
+
+
+
+

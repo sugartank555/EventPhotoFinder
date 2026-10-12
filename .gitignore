@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/App_Data/
+.vs/
+.build/
+.preview-build/
+*.user
+TestResults/
+artifacts/
+*.pfx
+*.p12
+*.pem
+*.bak
+production.json
+secrets.json

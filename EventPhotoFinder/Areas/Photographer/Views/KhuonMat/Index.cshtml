@@ -1,0 +1,71 @@
+@model TimKhuonMatVM
+@{
+    ViewData["Title"]="Lọc ảnh theo khuôn mặt";
+    var images=Model.DaTim ? Model.KetQua : Model.AnhTrongAlbum.Select(x=>new AnhKhopVM(x,0)).ToList();
+}
+<div class="face-workspace">
+    <header class="face-heading">
+        <div><a class="back-link" asp-controller="Album" asp-action="ChiTiet" asp-route-id="@Model.Album.Id">← @Model.Album.TenAlbum</a><h1>Lọc ảnh theo khuôn mặt</h1></div>
+        <a class="btn btn-outline-primary" asp-controller="Album" asp-action="ChiTiet" asp-route-id="@Model.Album.Id">Xem album</a>
+    </header>
+    <div class="face-status">
+        <span><b>@Model.AnhDaQuet / @Model.TongAnh</b> ảnh đã quét</span>
+        <span><b>@Model.TongKhuonMat</b> khuôn mặt</span>
+        @if(!Model.ModelSanSang){<span class="text-danger">Chưa cài model nhận diện</span>}
+        <details class="face-scan">
+            <summary>Quét lại album</summary>
+            <div class="face-scan-popover"><p>Quét ảnh gốc trong nền và thay dữ liệu nhận diện cũ.</p><form method="post" asp-action="Quet"><input type="hidden" name="albumId" value="@Model.Album.Id"><button class="btn btn-primary" disabled="@(!Model.ModelSanSang)">Quét khuôn mặt</button></form><a asp-controller="Album" asp-action="ChiTiet" asp-route-id="@Model.Album.Id">Xem tiến trình →</a></div>
+        </details>
+    </div>
+    <form method="post" enctype="multipart/form-data" asp-action="Tim" asp-antiforgery="true" data-selfie-form class="face-search-bar">
+        <input type="hidden" name="albumId" value="@Model.Album.Id">
+        <div asp-validation-summary="All" class="validation" role="alert"></div>
+        <div class="face-search-row">
+            <label class="face-upload"><span>Ảnh khuôn mặt</span><input class="form-control" id="selfie" name="selfie" type="file" accept="image/jpeg,image/png" required aria-describedby="face-upload-help"></label>
+            <label class="face-threshold"><span>Ngưỡng khớp</span><input name="Nguong" id="Nguong" value="@Model.Nguong.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)" type="number" min="0.36" max="0.8" step="0.01" class="form-control"></label>
+            <button class="btn btn-primary" disabled="@(!Model.ModelSanSang)">Lọc ảnh</button>
+        </div>
+        <div class="face-search-footer">
+            <label class="face-consent"><input asp-for="DongY" type="checkbox" class="form-check-input"><span>Tôi có quyền sử dụng ảnh này để tìm ảnh.</span></label>
+            <small class="muted" id="face-upload-help">Ảnh một hoặc nhiều người rõ mặt · JPEG/PNG · tối đa 200 MB. Tìm ảnh có ít nhất một người trong ảnh đã chọn.</small>
+        </div>
+    </form>
+    <section class="album-gallery-panel face-results" id="ket-qua-loc" aria-label="Ảnh trong album">
+        <div class="face-gallery-heading">
+            <h2>@(Model.DaTim ? $"Tìm thấy {Model.KetQua.Count} ảnh" : "Ảnh trong album") <small>@(Model.DaTim ? $"Ngưỡng {Model.Nguong:0.00}" : $"{images.Count} ảnh hiển thị")</small></h2>
+            @if(Model.DaTim){<a asp-controller="KhuonMat" asp-action="Index" asp-route-albumId="@Model.Album.Id">Bỏ lọc · Xem cả album</a>}
+            else if(images.Count==48){<a asp-controller="Album" asp-action="ChiTiet" asp-route-id="@Model.Album.Id">Xem thêm ảnh →</a>}
+        </div>
+        @if(Model.DaTim){
+            <details class="face-match-details"><summary>Đã so sánh @Model.KhuonMatDaSoSanh khuôn mặt@(Model.DiemGanNhat is float nearest ? $" · Điểm gần nhất: {nearest:0.000}" : "")</summary><p>Điểm là độ tương đồng, không phải xác suất. Tăng ngưỡng để lọc chặt hơn; giảm ngưỡng có thể đưa thêm ảnh nhầm người vào kết quả.</p></details>
+        }
+        @if(images.Count==0){
+            <div class="empty">
+                <h3>@(Model.DaTim ? "Chưa tìm thấy ảnh khớp" : "Album chưa có ảnh nhập thành công")</h3>
+                @if(Model.DaTim && Model.KhuonMatDaSoSanh==0){<p>Album chưa có dữ liệu khuôn mặt hợp lệ để so sánh. Bấm Quét khuôn mặt và chờ quét xong rồi lọc lại.</p>}
+                else if(Model.DaTim){<p>Thử ảnh mặt rõ hơn, giữ đủ trán, mắt, mũi và cằm khi cắt.</p>}
+                else{<p>Nhập ảnh vào album để bắt đầu xem và lọc ảnh.</p>}
+            </div>
+        }
+        else{
+            @if(Model.DaTim){
+                <form id="download-selected" method="post" asp-controller="HinhAnh" asp-action="TaiNhieu" class="selection-toolbar">
+                    <input type="hidden" name="albumId" value="@Model.Album.Id">
+                    <label><input type="checkbox" data-select-matches> Chọn tất cả</label>
+                    <span data-selected-count>0 ảnh đã chọn</span>
+                    <button type="submit" class="btn btn-primary" data-download-selected disabled>↓ Tải ảnh đã chọn (ZIP)</button>
+                    <small class="muted">Tối đa 25 ảnh / 500 MB</small>
+                </form>
+            }
+            <div class="photo-grid">@foreach(var item in images){
+                <div class="photo-tile match-tile">
+                    <a class="photo-open" data-lightbox data-photo-name="@item.Anh.TenTepGoc" data-photo-id="@item.Anh.Id" href="@Url.Action("Goc","HinhAnh",new{id=item.Anh.Id})" aria-label="Xem ảnh @item.Anh.TenTepGoc"></a>
+                    <img src="@Url.Action("Xem","HinhAnh",new{id=item.Anh.Id,nho=true})" alt="@item.Anh.TenTepGoc" loading="lazy" decoding="async">
+                    @if(Model.DaTim){<label class="match-select"><input type="checkbox" name="hinhAnhIds" value="@item.Anh.Id" form="download-selected" data-match-select data-size="@item.Anh.KichThuocTep" aria-label="Chọn ảnh @item.Anh.TenTepGoc"></label>}
+                    <a class="match-download" href="@Url.Action("Goc","HinhAnh",new{id=item.Anh.Id,taiVe=true})" aria-label="Tải ảnh gốc @item.Anh.TenTepGoc">↓ Tải gốc</a>
+                    <strong>@item.Anh.TenTepGoc@if(Model.DaTim){<span> · Tương đồng @item.Diem.ToString("0.000")</span>}</strong>
+                </div>
+            }</div>
+        }
+    </section>
+</div>

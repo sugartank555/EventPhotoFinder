@@ -1,0 +1,24 @@
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=.\\SQLEXPRESS;Database=EventPhotoFinderDb;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;"
+  },
+  "AllowedHosts": "YOUR_DOMAIN",
+  "Https": { "Port": 443 },
+  "Photographer": {
+    "DataRoot": "C:\\EventPhotoFinder\\data",
+    "PublicBaseUrl": "https://YOUR_DOMAIN",
+    "VisitorEnabled": true
+  },
+  "DataProtection": { "KeyDirectory": "C:\\EventPhotoFinder\\data\\keys" },
+  "GoogleDrive": { "ApiKey": "PASTE_GOOGLE_DRIVE_API_KEY", "MaxFileMegabytes": 200, "MaxPixels": 40000000 },
+  "R2": {
+    "Enabled": true,
+    "AccountId": "PASTE_R2_ACCOUNT_ID",
+    "BucketName": "cdshot",
+    "AccessKeyId": "PASTE_R2_ACCESS_KEY_ID",
+    "SecretAccessKey": "PASTE_R2_SECRET_ACCESS_KEY",
+    "KeyPrefix": "eventphotofinder-vps-20261010",
+    "SignedUrlSeconds": 60
+  },
+  "FaceRecognition": { "ModelDirectory": "App_Data/face-models", "AutoScan": true, "MatchThreshold": 0.45 }
+}

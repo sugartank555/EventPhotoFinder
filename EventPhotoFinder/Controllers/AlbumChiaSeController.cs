@@ -1,0 +1,119 @@
+using System.Globalization;
+using EventPhotoFinder.Data;
+using EventPhotoFinder.Models;
+using EventPhotoFinder.Models.Enums;
+using EventPhotoFinder.Services.Sharing;
+using EventPhotoFinder.Services.Photographer;
+using EventPhotoFinder.Services.GoogleDrive;
+using EventPhotoFinder.Services.FaceRecognition;
+using EventPhotoFinder.Services.Downloads;
+using EventPhotoFinder.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+namespace EventPhotoFinder.Controllers;
+[AllowAnonymous,AutoValidateAntiforgeryToken,Route("a/{token}")]
+public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess access,PrivatePhotoStorage storage,DriveOriginalService originals,IFaceEngine engine,PhotographerAlbumService plans,IOptions<FaceRecognitionOptions> options):Controller
+{
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        Response.Headers.CacheControl="no-store";Response.Headers["Referrer-Policy"]="no-referrer";Response.Headers["X-Content-Type-Options"]="nosniff";Response.Headers["X-Robots-Tag"]="noindex, nofollow";
+    }
+    private IActionResult Unavailable(){Response.StatusCode=404;return View("Index",new SharedAlbumVM());}
+    [HttpGet("")] public async Task<IActionResult> Index(string token,int page=1,bool all=false,bool filtered=false,CancellationToken ct=default)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null)return Unavailable();
+        var grant=access.Access(HttpContext,album);
+        if(grant!=null && (all || (album.ChoPhepXemTatCaAnh && !filtered && grant.Filtered))){grant=access.Create(album);access.Write(HttpContext,album,token,grant);}
+        return View(await BuildAsync(album,token,grant,page,null,ct));
+    }
+    [HttpPost("mo-khoa"),EnableRateLimiting("visitor-actions")]
+    public async Task<IActionResult> Unlock(string token,string? password,CancellationToken ct)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null)return Unavailable();
+        if(!string.IsNullOrEmpty(album.MatKhauAlbumMaHoa) && (string.IsNullOrEmpty(password) || password.Length>200 || new PasswordHasher<Album>().VerifyHashedPassword(album,album.MatKhauAlbumMaHoa,password)==PasswordVerificationResult.Failed))
+            return View("Index",await BuildAsync(album,token,null,1,"Mật khẩu chưa đúng. Vui lòng thử lại.",ct));
+        access.Write(HttpContext,album,token,access.Create(album));return RedirectToAction(nameof(Index),new{token});
+    }
+    [HttpPost("loc"),EnableRateLimiting("visitor-actions"),RequestSizeLimit(202*1024*1024),RequestFormLimits(MultipartBodyLengthLimit=201*1024*1024,MemoryBufferThreshold=10*1024*1024)]
+    public async Task<IActionResult> Filter(string token,IFormFile? selfie,bool dongY,CancellationToken ct)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null)return Unavailable();
+        var grant=access.Access(HttpContext,album);if(grant==null)return RedirectToAction(nameof(Index),new{token});
+        string? error=null;
+        try{
+            if(!dongY)throw new FaceException("Vui lòng xác nhận quyền sử dụng ảnh khuôn mặt.");
+            if((await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat!=true)throw new FaceException("Album hiện chưa hỗ trợ tìm ảnh bằng khuôn mặt.");
+            if(selfie==null || selfie.Length<=0 || selfie.Length>200L*1024*1024)throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 200 MB.");
+            await using var input=selfie.OpenReadStream();using var buffer=new MemoryStream();var chunk=new byte[65536];int n;
+            while((n=await input.ReadAsync(chunk,ct))>0){if(buffer.Length+n>200L*1024*1024)throw new FaceException("Ảnh vượt giới hạn 200 MB.");await buffer.WriteAsync(chunk.AsMemory(0,n),ct);}
+            var faces=await engine.AnalyzeBytesAsync(buffer.ToArray(),ct);
+            if(faces.Count==0)throw new FaceException("Chưa tìm thấy mặt rõ nét. Hãy chọn ảnh đủ sáng, giữ đủ trán và cằm.");
+            var scores=new Dictionary<int,float>();
+            var candidates=db.KhuonMatAnhs.AsNoTracking().Where(f=>f.HinhAnh.AlbumId==album.Id && f.ConHieuLuc && f.HinhAnh.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh && f.HinhAnh.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh && f.TenModel==FaceVectors.Model && f.PhienBanModel==FaceVectors.Version && f.PhienBanQuyTrinh==FaceVectors.Pipeline && f.SoChieuVector==128).Select(f=>new{f.HinhAnhId,f.VectorKhuonMat});
+            var threshold=Math.Clamp(options.Value.MatchThreshold,.36f,.8f);
+            await foreach(var candidate in candidates.AsAsyncEnumerable().WithCancellation(ct)){
+                var score=FaceVectors.BestCosine(faces,candidate.VectorKhuonMat);
+                if(score>=threshold && (!scores.TryGetValue(candidate.HinhAnhId,out var old)||score>old))scores[candidate.HinhAnhId]=score;
+            }
+            var fresh=await access.FindAsync(token,ct);if(fresh==null || SharedAlbumAccess.Revision(fresh)!=grant.Revision)return Unavailable();
+            grant=access.Create(fresh,scores.OrderByDescending(s=>s.Value).Take(100).Select(s=>s.Key).ToArray(),true);
+            access.Write(HttpContext,fresh,token,grant);return RedirectToAction(nameof(Index),new{token,filtered=true});
+        }catch(FaceException ex){error=ex.Message;}
+        return View("Index",await BuildAsync(album,token,grant,1,error,ct));
+    }
+    private async Task<SharedAlbumVM> BuildAsync(Album album,string token,AlbumAccess? grant,int page,string? error,CancellationToken ct)
+    {
+        var model=new SharedAlbumVM{Album=album,Token=token,Locked=grant==null,Filtered=grant?.Filtered==true,Error=error};
+        if(grant==null)return model;
+        model.FaceReady=engine.Ready && (await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat==true;
+        var query=db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)));
+        if(!album.ChoPhepXemTatCaAnh || grant.Filtered)query=query.Where(p=>grant.PhotoIds.Contains(p.Id));
+        model.Total=await query.CountAsync(ct);model.Page=Math.Clamp(page,1,model.Pages);
+        model.Completed=await query.CountAsync(p=>p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh,ct);
+        model.Pending=await db.CongViecNens.AnyAsync(j=>j.AlbumId==album.Id && (j.LoaiCongViec==LoaiCongViec.NhapAnhTuDrive || j.LoaiCongViec==LoaiCongViec.DongBoDrive) && (j.TrangThai==TrangThaiCongViec.ChoXuLy || j.TrangThai==TrangThaiCongViec.DangChay),ct);
+        model.Photos=await query.OrderBy(p=>p.Id).Skip((model.Page-1)*48).Take(48).ToListAsync(ct);return model;
+    }
+    [HttpGet("tien-do")]
+    public async Task<IActionResult> Progress(string token,bool filtered=false,CancellationToken ct=default)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null)return NotFound();
+        var grant=access.Access(HttpContext,album);if(grant==null)return NotFound();
+        if(album.ChoPhepXemTatCaAnh && !filtered)grant=access.Create(album);
+        var model=await BuildAsync(album,token,grant,1,null,ct);
+        return Json(new{total=model.Total,completed=model.Completed,pending=model.Pending});
+    }
+    [HttpGet("anh/{id:int}")]
+    public async Task<IActionResult> Photo(string token,int id,bool nho=false,bool taiVe=false,CancellationToken ct=default)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null)return NotFound();
+        var grant=access.Access(HttpContext,album);if(grant==null || !SharedAlbumAccess.CanView(album,grant,id) || (taiVe && !album.ChoPhepTaiAnh))return NotFound();
+        var photo=await db.HinhAnhs.AsNoTracking().SingleOrDefaultAsync(p=>p.Id==id && p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)),ct);if(photo==null || (taiVe && photo.TrangThaiNhapAnh!=TrangThaiXuLy.HoanThanh))return NotFound();
+        var previewOnly=nho || photo.TrangThaiNhapAnh!=TrangThaiXuLy.HoanThanh;
+        string? url;string? path;
+        try{
+            url=previewOnly?await storage.GetRemoteUrlAsync(photo.DuongDanAnhNho,null,ct):await originals.GetRemoteUrlAsync(photo,taiVe?photo.TenTepGoc:null,ct);
+            path=url!=null?null:previewOnly?await storage.GetLocalPathAsync(photo.DuongDanAnhNho,ct):await originals.GetPathAsync(photo,ct);
+        }catch(DriveException){return StatusCode(502,"Chưa tải được ảnh. Vui lòng thử lại.");}
+        var fresh=await access.FindAsync(token,ct);if(fresh==null || SharedAlbumAccess.Revision(fresh)!=grant.Revision)return NotFound();
+        if(url!=null)return Redirect(url);
+        if(path==null || !System.IO.File.Exists(path))return NotFound();
+        var mime=Path.GetExtension(path).ToLowerInvariant() switch{".png"=>"image/png",".webp"=>"image/webp",_=>"image/jpeg"};
+        var result=PhysicalFile(path,mime);if(taiVe)result.FileDownloadName=Path.GetFileName(photo.TenTepGoc.Replace('\\','/'));return result;
+    }
+    [HttpPost("tai-anh"),RequestSizeLimit(64*1024)]
+    public async Task<IActionResult> Download(string token,int[]? hinhAnhIds,CancellationToken ct)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null || !album.ChoPhepTaiAnh)return NotFound();
+        var grant=access.Access(HttpContext,album);if(grant==null)return NotFound();
+        var ids=(hinhAnhIds??Array.Empty<int>()).Distinct().ToArray();if(ids.Length==0 || ids.Length>25)return BadRequest("Chọn từ 1 đến 25 ảnh.");
+        if(ids.Any(id=>!SharedAlbumAccess.CanView(album,grant,id)))return NotFound();
+        var photos=await db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && ids.Contains(p.Id) && p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh).ToListAsync(ct);
+        if(photos.Count!=ids.Length)return NotFound();if(photos.Sum(p=>p.KichThuocTep)>500L*1024*1024)return BadRequest("Tổng dung lượng vượt 500 MB. Hãy chọn ít ảnh hơn.");
+        return new SelectedPhotoZipResult(photos,album.Id,album.StudioId,db,originals,async()=>{var current=await access.FindAsync(token,ct);return current!=null && grant.Expires>DateTime.UtcNow && current.ChoPhepTaiAnh && SharedAlbumAccess.Revision(current)==grant.Revision;});
+    }
+}

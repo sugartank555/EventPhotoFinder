@@ -1,0 +1,23 @@
+@model object
+@{
+    var (label, tone) = (Model?.ToString() ?? "") switch
+    {
+        "BanNhap" => ("Bản nháp", "secondary"),
+        "DangNhapAnh" => ("Đang nhập ảnh", "info"),
+        "DangXuLy" => ("Đang xử lý", "info"),
+        "SanSang" => ("Sẵn sàng", "success"),
+        "SanSangMotPhan" => ("Sẵn sàng một phần", "warning"),
+        "ThatBai" => ("Thất bại", "danger"),
+        "HetHan" => ("Hết hạn", "secondary"),
+        "DangXoa" => ("Đang xóa", "warning"),
+        "ChoXuLy" => ("Chờ xử lý", "secondary"),
+        "HoanThanh" => ("Hoàn thành", "success"),
+        "BoQua" => ("Bỏ qua", "secondary"),
+        "HoatDong" => ("Hoạt động", "success"),
+        "TamKhoa" => ("Tạm khóa", "warning"),
+        "DaHuy" => ("Đã hủy", "secondary"),
+        "DangChay" => ("Đang chạy", "info"),
+        _ => (Model?.ToString() ?? "Chưa xác định", "secondary")
+    };
+}
+<span class="badge text-bg-@tone">@label</span>

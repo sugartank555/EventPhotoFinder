@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cd-logo.png" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cd-logo.svg" asp-append-version="true">
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="description" content="CD giúp studio chia sẻ album sự kiện qua link, mã QR và giúp người tham dự tìm lại ảnh của mình bằng selfie."><meta name="theme-color" content="#f7f8f2">
+ <title>@ViewData["Title"] · CD</title>
+ <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"><link rel="stylesheet" href="~/css/gioi-thieu.css" asp-append-version="true">
+</head>
+<body>
+<a class="skip-link" href="#noi-dung">Đến nội dung chính</a>
+<header class="site-header"><nav class="navbar navbar-expand-lg page-width" aria-label="Điều hướng chính"><a class="brand" asp-area="" asp-controller="Home" asp-action="Index"><img src="~/images/cd-logo.svg" asp-append-version="true" width="36" height="36" alt="" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><span>CD<span class="brand-light"></span><small>EVERY MOMENT. EVERY YOU.</small></span></a><button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-navigation" aria-controls="main-navigation" aria-expanded="false" aria-label="Mở menu điều hướng"><span aria-hidden="true">☰</span></button><div class="collapse navbar-collapse" id="main-navigation"><div class="nav-links"><a href="/#cach-hoat-dong">Cách hoạt động</a><a href="/#tinh-nang">Dành cho studio</a><a href="/#cau-hoi">Câu hỏi thường gặp</a></div><div class="nav-account"><a asp-area="" asp-controller="TaiKhoan" asp-action="DangNhap">Đăng nhập</a><a class="button outline" asp-area="" asp-controller="TaiKhoan" asp-action="DangKy">Bắt đầu ngay <span>↗</span></a></div></div></nav></header>
+<main id="noi-dung">@RenderBody()</main>
+<footer class="site-footer page-width"><div class="footer-top"><a class="brand" asp-area="" asp-controller="Home" asp-action="Index"><img src="~/images/cd-logo.svg" asp-append-version="true" width="36" height="36" alt="" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><span>CD
+    <span class="brand-light"></span></span></a><p>Kết nối từng khoảnh khắc, lưu giữ từng nụ cười.</p><a href="#noi-dung">Về đầu trang ↑</a></div><div class="footer-bottom"><span>© @DateTime.UtcNow.Year CD</span><span>Được tạo nên cho những khoảnh khắc đáng nhớ.</span></div></footer>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/gioi-thieu.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body></html>

@@ -1,0 +1,78 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var navigation = new[] {
+        ("BangDieuKhien", "Tổng quan", "grid"),
+        ("NguoiDung", "Thợ ảnh", "users"),
+        ("Studio", "Studio", "studio"),
+        ("Album", "Album sự kiện", "album"),
+        ("GoiDichVu", "Gói dịch vụ", "package"),
+        ("DangKyGoi", "Đăng ký gói", "card"),
+        ("CongViecNen", "Công việc nền", "activity")
+    };
+    var descriptions = new Dictionary<string, string> {
+        ["BangDieuKhien"] = "Theo dõi hoạt động và quản lý nền tảng ở một nơi.",
+        ["NguoiDung"] = "Quản lý tài khoản và quyền hoạt động của các thợ ảnh.",
+        ["Studio"] = "Theo dõi studio, chủ sở hữu và các album sự kiện.",
+        ["Album"] = "Theo dõi nội dung, thời hạn và trạng thái album.",
+        ["GoiDichVu"] = "Thiết lập hạn mức và tính năng phù hợp cho từng gói.",
+        ["DangKyGoi"] = "Quản lý thời hạn sử dụng và gói dịch vụ của studio.",
+        ["CongViecNen"] = "Kiểm tra tiến trình xử lý và các tác vụ cần chú ý."
+    };
+    var accountName = User.Identity?.Name ?? "Quản trị viên";
+    var vietnamNow = DateTime.UtcNow.AddHours(7);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head><link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cd-logo.png" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cd-logo.svg" asp-append-version="true">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f6f7f9" />
+    <title>@ViewData["Title"] · Quản trị CD</title>
+    <link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/css/admin.css" rel="stylesheet" asp-append-version="true" />
+</head>
+<body>
+    <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+        <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></symbol>
+        <symbol id="icon-studio" viewBox="0 0 24 24"><path d="M4 10v11h16V10M3 10l2-7h14l2 7M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 21v-7h6v7"/></symbol>
+        <symbol id="icon-album" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></symbol>
+        <symbol id="icon-package" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5M12 12 3 7m9 5v10M7 5l9 5"/></symbol>
+        <symbol id="icon-card" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20M6 15h4"/></symbol>
+        <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+        <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+        <symbol id="icon-external" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/></symbol>
+        <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/></symbol>
+        <symbol id="icon-alert" viewBox="0 0 24 24"><path d="m10 4-8 14a2 2 0 0 0 2 3h16a2 2 0 0 0 2-3L14 4a2 2 0 0 0-4 0ZM12 9v5m0 3v.2"/></symbol>
+        <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M9 3H4v18h5m0-9h12m-5-5 5 5-5 5"/></symbol>
+        <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    </defs></svg>
+    <a class="skip-link" href="#admin-content">Đến nội dung chính</a>
+    <aside class="admin-sidebar offcanvas offcanvas-start" tabindex="-1" id="admin-sidebar" aria-labelledby="sidebar-title">
+        <div class="sidebar-brand"><a asp-area="Admin" asp-controller="BangDieuKhien" asp-action="Index" id="sidebar-title"><img src="~/images/cd-logo.svg" asp-append-version="true" width="36" height="36" alt="" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><span>CD<span class="brand-light"></span><small>KHÔNG GIAN QUẢN TRỊ</small></span></a><button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#admin-sidebar" aria-label="Đóng điều hướng"></button></div>
+        <div class="workspace-label"><span class="workspace-icon">E</span><div><strong>CD</strong><small>Quản trị nền tảng</small></div><span class="workspace-badge">ADMIN</span></div>
+        <nav class="sidebar-navigation" aria-label="Quản lý hệ thống"><p class="nav-section-label">KHÔNG GIAN LÀM VIỆC</p>
+        @foreach (var item in navigation)
+        {
+            if (item.Item1 == "GoiDichVu") { <p class="nav-section-label second-label">DỊCH VỤ & VẬN HÀNH</p> }
+            <a asp-area="Admin" asp-controller="@item.Item1" asp-action="Index" class="sidebar-link @(currentController == item.Item1 ? "active" : "")" aria-current="@(currentController == item.Item1 ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#icon-@item.Item3" /></svg><span>@item.Item2</span>@if(currentController == item.Item1){<span class="active-dot" aria-hidden="true"></span>}</a>
+        }
+        </nav>
+        <div class="sidebar-bottom"><div class="sidebar-tip"><span aria-hidden="true">✳</span><strong>Kết nối những khoảnh khắc.</strong><p>Mỗi album là một câu chuyện đáng được chia sẻ.</p><a asp-area="" asp-controller="Home" asp-action="Index">Xem trang giới thiệu <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg></a></div><div class="sidebar-account"><span class="avatar">QT</span><div><strong title="@accountName">@accountName</strong><small>Quản trị viên</small></div><form asp-area="" asp-controller="TaiKhoan" asp-action="DangXuat" method="post"><button class="logout-button" aria-label="Đăng xuất" title="Đăng xuất"><svg class="icon" aria-hidden="true"><use href="#icon-logout" /></svg></button></form></div></div>
+    </aside>
+    <div class="admin-shell">
+        <header class="admin-topbar"><div class="topbar-left"><button class="menu-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#admin-sidebar" aria-controls="admin-sidebar" aria-label="Mở điều hướng"><svg class="icon" aria-hidden="true"><use href="#icon-menu" /></svg></button><span class="breadcrumb-home">Không gian quản trị</span><span class="breadcrumb-separator">/</span><strong>@ViewData["Title"]</strong></div><a class="website-link" asp-area="" asp-controller="Home" asp-action="Index">Xem website <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg></a></header>
+        <main id="admin-content" class="admin-content">
+            <div class="page-heading"><div><span class="page-eyebrow">QUẢN TRỊ NỀN TẢNG</span><h1>@ViewData["Title"]</h1><p>@(descriptions.GetValueOrDefault(currentController ?? "", "Quản lý thông tin trên nền tảng CD."))</p></div><div class="date-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar" /></svg><span>@vietnamNow.ToString("dd/MM/yyyy")<small>Giờ Việt Nam · UTC+7</small></span></div></div>
+            @if (TempData["ThongBao"] is string msg) { <div class="alert alert-success" role="status">@msg</div> }
+            @RenderBody()
+            <footer class="admin-footer"><span>© @vietnamNow.Year CD</span><span>Không gian dành cho quản trị viên</span></footer>
+        </main>
+    </div>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/admin.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+
+

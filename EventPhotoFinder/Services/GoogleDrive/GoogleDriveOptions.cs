@@ -1,0 +1,24 @@
+namespace EventPhotoFinder.Services.GoogleDrive;
+public sealed class GoogleDriveOptions
+{
+    public string ApiKey { get; set; } = "";
+    public int MaxFileMegabytes { get; set; } = 200;
+    public int MaxPixels { get; set; } = 40_000_000;
+}
+public sealed record DriveImage(string Id, string Name, string MimeType, long Size, string? ResourceKey, string? Version, string? Checksum, DateTime? ModifiedTime, bool CanDownload, string? ThumbnailLink = null);
+public sealed record DrivePage(IReadOnlyList<DriveImage> Images, string? NextPageToken);
+public sealed class DriveException(string code, string message, bool transient = false) : Exception(message)
+{
+    public string Code { get; } = code;
+    public bool Transient { get; } = transient;
+}
+public interface IGoogleDriveClient
+{
+    Task CheckFolderAsync(string id, string? resourceKey, CancellationToken ct);
+    Task<DrivePage> ListAsync(string id, string? resourceKey, string? pageToken, CancellationToken ct);
+    Task<byte[]?> DownloadThumbnailAsync(DriveImage file, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+    Task<byte[]> DownloadAsync(DriveImage file, CancellationToken ct);
+}
+
+
+

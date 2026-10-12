@@ -1,0 +1,16 @@
+{
+  "Runtime": "OpenCvSharp4 4.13.0.20260627 Windows x64",
+  "Source": "https://github.com/opencv/opencv_zoo",
+  "Models": [
+    {
+      "SHA256": "8F2383E4DD3CFBB4553EA8718107FC0423210DC964F9F4280604804ED2552FA4",
+      "Name": "yunet.onnx",
+      "Bytes": 232589
+    },
+    {
+      "SHA256": "0BA9FBFA01B5270C96627C4EF784DA859931E02F04419C829E83484087C34E79",
+      "Name": "sface.onnx",
+      "Bytes": 38696353
+    }
+  ]
+}

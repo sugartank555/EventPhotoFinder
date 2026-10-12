@@ -1,0 +1,32 @@
+@model BangDieuKhienVm
+@{
+    ViewData["Title"] = "Tổng quan hệ thống";
+    var activePercent = Model.TongAlbum > 0 ? Math.Clamp((int)Math.Round(Model.AlbumDangHoatDong * 100.0 / Model.TongAlbum), 0, 100) : 0;
+    var stats = new[] {
+        ("Studio", Model.TongStudio, "studio", "Studio", "Các studio trên nền tảng"),
+        ("Thợ ảnh", Model.TongThoAnh, "users", "NguoiDung", "Tài khoản thợ ảnh đã đăng ký"),
+        ("Tổng album", Model.TongAlbum, "album", "Album", "Album sự kiện đã được tạo"),
+        ("Tổng hình ảnh", Model.TongAnh, "grid", "Album", "Hình ảnh được ghi nhận")
+    };
+}
+<section class="overview-banner" aria-label="Giới thiệu bảng điều khiển"><div><span class="banner-tag">GÓC NHÌN TỔNG QUAN</span><h2>Mỗi khoảnh khắc, một kết nối.</h2><p>Quản lý studio, theo dõi album và giữ mọi hoạt động trong tầm tay.</p></div><a class="btn btn-dark" asp-controller="Studio" asp-action="Index">Quản lý studio <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg></a><span class="banner-decoration" aria-hidden="true">✳</span></section>
+<section class="stats-grid" aria-label="Thống kê hệ thống">
+@foreach (var stat in stats)
+{
+    <a class="metric-card" asp-controller="@stat.Item4" asp-action="Index"><div class="metric-top"><span>@stat.Item1</span><span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#icon-@stat.Item3" /></svg></span></div><strong class="metric-value">@stat.Item2.ToString("N0")</strong><div class="metric-footer"><small>@stat.Item5</small><svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg></div></a>
+}
+</section>
+<div class="dashboard-grid"><section class="content-card recent-albums"><div class="panel-heading"><div><h2>Album mới tạo</h2><p>Các sự kiện được thêm gần đây nhất</p></div><a class="panel-link" asp-controller="Album" asp-action="Index">Xem tất cả <span aria-hidden="true">↗</span></a></div><div class="table-responsive"><table class="table table-hover"><thead><tr><th>Album / Studio</th><th>Trạng thái</th><th>Ngày tạo (VN)</th><th><span class="visually-hidden">Thao tác</span></th></tr></thead><tbody>
+@if (Model.AlbumMoi.Count == 0)
+{
+    <tr><td colspan="4"><div class="empty-state"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#icon-album" /></svg></span><strong>Chưa có album nào</strong><p>Album mới của các studio sẽ xuất hiện tại đây.</p><a asp-controller="Studio" asp-action="Index" class="btn btn-outline-primary btn-sm">Xem danh sách studio</a></div></td></tr>
+}
+@foreach (var album in Model.AlbumMoi)
+{
+    <tr><td><div class="album-cell"><span class="album-thumbnail"><svg class="icon" aria-hidden="true"><use href="#icon-album" /></svg></span><div><a asp-controller="Album" asp-action="ChiTiet" asp-route-id="@album.Id" class="album-name">@album.TenAlbum</a><small>@album.TenStudio</small></div></div></td><td><partial name="_TrangThai" model="album.TrangThai" /></td><td class="date-cell">@album.NgayTao.AddHours(7).ToString("dd/MM/yyyy")<small>@album.NgayTao.AddHours(7).ToString("HH:mm")</small></td><td><a class="row-action" asp-controller="Album" asp-action="ChiTiet" asp-route-id="@album.Id" aria-label="Chi tiết album @album.TenAlbum"><svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg></a></td></tr>
+}
+</tbody></table></div><div class="panel-footer">Hiển thị @Model.AlbumMoi.Count album gần nhất <span>Dữ liệu tại thời điểm tải trang</span></div></section>
+<aside class="dashboard-side"><section class="content-card activity-card"><div class="panel-heading"><h2>Hoạt động album</h2><svg class="icon" aria-hidden="true"><use href="#icon-activity" /></svg></div><div class="activity-value">@Model.AlbumDangHoatDong.ToString("N0") <span>/ @Model.TongAlbum.ToString("N0") album</span></div><p>Đang hoạt động theo trạng thái và thời hạn</p><div class="progress" role="progressbar" aria-label="Tỷ lệ album đang hoạt động" aria-valuenow="@activePercent" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: @(activePercent)%"></div></div><div class="activity-caption"><span>Album đang hoạt động</span><strong>@activePercent%</strong></div></section>
+<section class="content-card job-card @(Model.CongViecLoi > 0 ? "has-errors" : "")"><span class="job-icon"><svg class="icon" aria-hidden="true"><use href="#icon-alert" /></svg></span><div><h2>Công việc cần chú ý</h2><strong class="job-value">@Model.CongViecLoi.ToString("N0") <small>tác vụ lỗi</small></strong><p>@(Model.CongViecLoi > 0 ? "Kiểm tra nguyên nhân và thử lại các tác vụ đủ điều kiện." : "Hiện chưa ghi nhận tác vụ ở trạng thái thất bại.")</p><a class="panel-link" asp-controller="CongViecNen" asp-action="Index" asp-route-trangThai="ThatBai">Kiểm tra công việc <span aria-hidden="true">↗</span></a></div></section>
+<section class="content-card quick-actions"><h2>Thao tác nhanh</h2><a asp-controller="DangKyGoi" asp-action="GanGoi"><span class="quick-icon"><svg class="icon" aria-hidden="true"><use href="#icon-card" /></svg></span><span><strong>Gán gói cho studio</strong><small>Cấp quyền sử dụng dịch vụ</small></span><span aria-hidden="true">↗</span></a><a asp-controller="GoiDichVu" asp-action="TaoMoi"><span class="quick-icon"><svg class="icon" aria-hidden="true"><use href="#icon-package" /></svg></span><span><strong>Thêm gói dịch vụ</strong><small>Thiết lập tính năng và hạn mức</small></span><span aria-hidden="true">↗</span></a></section></aside></div>
+

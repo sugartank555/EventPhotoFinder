@@ -1,0 +1,6 @@
+@model NguoiDung
+@{ViewData["Title"]="Chi tiết người dùng";}
+<div class="content-card"><dl class="row"><dt class="col-sm-3">Họ tên</dt><dd class="col-sm-9">@Model.HoTen</dd><dt class="col-sm-3">Email</dt><dd class="col-sm-9">@Model.Email</dd><dt class="col-sm-3">Vai trò</dt><dd class="col-sm-9">@Model.VaiTro</dd><dt class="col-sm-3">Studio</dt><dd class="col-sm-9">@(Model.Studio?.TenStudio??"Chưa có")</dd><dt class="col-sm-3">Ngày tạo (UTC)</dt><dd class="col-sm-9">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</dd><dt class="col-sm-3">Trạng thái</dt><dd class="col-sm-9">@(Model.DangHoatDong?"Đang hoạt động":"Đã khóa")</dd></dl>
+<form asp-action="DoiTrangThai" method="post" onsubmit="return confirm('Bạn có chắc muốn thay đổi trạng thái tài khoản?');"><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="kichHoat" value="@(!Model.DangHoatDong ? "true" : "false")"/><button class="btn @(Model.DangHoatDong?"btn-danger":"btn-success")">@(Model.DangHoatDong?"Khóa tài khoản":"Mở khóa tài khoản")</button><a asp-action="Index" class="btn btn-outline-secondary ms-2">Quay lại</a></form>
+</div>
+

@@ -1,0 +1,4 @@
+@model (int Tong, int Trang, int KichThuoc, string Controller)
+@{ var soTrang=(int)Math.Ceiling((double)Model.Tong/Model.KichThuoc); }
+@if(soTrang>1){<nav><ul class="pagination mt-3">@for(int p=1;p<=soTrang;p++){<li class="page-item @(p==Model.Trang?"active":"")"><a class="page-link" asp-area="Admin" asp-controller="@Model.Controller" asp-action="Index" asp-route-trang="@p">@p</a></li>}</ul></nav>}
+

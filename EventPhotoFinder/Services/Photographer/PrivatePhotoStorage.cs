@@ -1,0 +1,126 @@
+using EventPhotoFinder.Services.Storage;
+using EventPhotoFinder.Options;
+using Microsoft.Extensions.Options;
+using SkiaSharp;
+
+namespace EventPhotoFinder.Services.Photographer;
+public sealed class PrivatePhotoStorage
+{
+    private static readonly SemaphoreSlim LogoSlots = new(2);
+    private readonly string _root;
+    private readonly IRemotePhotoStore? _remote;
+    public bool RemoteEnabled => _remote?.Enabled == true;
+    public string RootPath => _root;
+    private readonly ILogger<PrivatePhotoStorage> _logger;
+    public PrivatePhotoStorage(IWebHostEnvironment environment, IOptions<PhotographerOptions> options, ILogger<PrivatePhotoStorage> logger, IRemotePhotoStore? remote = null)
+    {
+        _root = Path.GetFullPath(options.Value.DataRoot, environment.ContentRootPath);
+        var publicRoot = Path.GetFullPath(string.IsNullOrWhiteSpace(environment.WebRootPath) ? Path.Combine(environment.ContentRootPath, "wwwroot") : environment.WebRootPath);
+        if (_root.Equals(publicRoot, StringComparison.OrdinalIgnoreCase) || _root.StartsWith(publicRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Photographer:DataRoot phải nằm ngoài wwwroot.");
+        _logger = logger; _remote = remote;
+    }
+    public string? Resolve(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath)) return null;
+        var full = Path.GetFullPath(Path.Combine(_root, relativePath));
+        if (!full.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
+        for (var current = new FileInfo(full) as FileSystemInfo; current != null; current = current is FileInfo file ? file.Directory : ((DirectoryInfo)current).Parent)
+        {
+            if (current.Exists && (current.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+            if (current.FullName.Equals(_root, StringComparison.OrdinalIgnoreCase)) break;
+        }
+        return full;
+    }
+    public async Task WriteAsync(string relative,byte[] bytes,CancellationToken ct)
+    {
+        var path=Resolve(relative) ?? throw new IOException("Đường dẫn ảnh không hợp lệ.");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try {await File.WriteAllBytesAsync(temp,bytes,ct);if(RemoteEnabled)await _remote!.UploadAsync(relative,temp,ct);File.Move(temp,path,true);}
+        finally {if(File.Exists(temp))File.Delete(temp);}
+    }
+    public async Task<string?> GetLocalPathAsync(string? relative,CancellationToken ct)
+    {
+        var path=Resolve(relative);if(path==null)return null;
+        if(File.Exists(path))return path;
+        return RemoteEnabled && await _remote!.DownloadAsync(relative!,path,ct) ? path : null;
+    }
+    public async Task<string?> GetRemoteUrlAsync(string? relative,string? downloadName,CancellationToken ct)
+    {
+        var path=Resolve(relative);if(path==null || !RemoteEnabled)return null;
+        var url=await _remote!.GetUrlAsync(relative!,downloadName,ct);
+        if(url==null && File.Exists(path)){await _remote.UploadAsync(relative!,path,ct);url=await _remote.GetUrlAsync(relative!,downloadName,ct);}
+        return url;
+    }
+    public async Task DeleteAsync(string? relative,CancellationToken ct=default)
+    {
+        var path=Resolve(relative);if(path==null)return;
+        if(RemoteEnabled)await _remote!.DeleteAsync(relative!,ct);
+        File.Delete(path);
+    }
+    // Remove only the disposable local copy; the authoritative object remains in R2.
+    public void EvictLocalPath(string path)
+    {
+        if(!RemoteEnabled)return;
+        var full=Path.GetFullPath(path);
+        if(!full.StartsWith(_root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return;
+        var relative=Path.GetRelativePath(_root,full).Replace((char)92,(char)47);
+        if(!(relative.StartsWith("albums/",StringComparison.Ordinal)||relative.StartsWith("logos/",StringComparison.Ordinal)) || Resolve(relative)==null)return;
+        try { File.Delete(full); } catch (IOException) { _logger.LogDebug("Bản cache đang được sử dụng, giữ lại để dọn sau."); }
+    }
+    public async Task<string> SaveLogoAsync(int studioId, IFormFile upload, CancellationToken ct)
+    {
+        if (upload.Length is <= 0 or > 2 * 1024 * 1024) throw new PhotographerException("Logo phải có dung lượng từ 1 byte đến 2 MB.");
+        await LogoSlots.WaitAsync(ct);
+        try
+        {
+            await using var input = upload.OpenReadStream();
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16384];
+            int read;
+            while ((read = await input.ReadAsync(chunk, ct)) > 0)
+            {
+                if (buffer.Length + read > 2 * 1024 * 1024) throw new PhotographerException("Logo vượt quá 2 MB.");
+                await buffer.WriteAsync(chunk.AsMemory(0, read), ct);
+            }
+            using var data = SKData.CreateCopy(buffer.ToArray());
+            using var codec = SKCodec.Create(data);
+            if (codec == null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png)) throw new PhotographerException("Logo phải là ảnh JPEG hoặc PNG hợp lệ.");
+            var info = codec.Info;
+            if (info.Width < 32 || info.Height < 32 || info.Width > 4096 || info.Height > 4096 || (long)info.Width * info.Height > 4_000_000)
+                throw new PhotographerException("Logo cần tối thiểu 32 × 32 pixel, tối đa 4 triệu pixel và không quá 4096 pixel mỗi chiều.");
+            using var decoded = new SKBitmap(new SKImageInfo(info.Width, info.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            if (codec.GetPixels(decoded.Info, decoded.GetPixels()) != SKCodecResult.Success) throw new PhotographerException("Không đọc được ảnh logo. Hãy thử một ảnh khác.");
+            var scale = Math.Min(1d, 512d / Math.Max(info.Width, info.Height));
+            using var output = new SKBitmap(Math.Max(1, (int)(info.Width * scale)), Math.Max(1, (int)(info.Height * scale)));
+            using (var canvas = new SKCanvas(output))
+            {
+                canvas.Clear(SKColors.Transparent);
+                canvas.DrawBitmap(decoded, new SKRect(0, 0, output.Width, output.Height));
+            }
+            using var png = output.Encode(SKEncodedImageFormat.Png, 100);
+            var relative = $"logos/{studioId}/{Guid.NewGuid():N}.png";
+            var path = Resolve(relative) ?? throw new PhotographerException("Không thể lưu logo vào thư mục dữ liệu.");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            try { await WriteAsync(relative, png.ToArray(), ct); }
+            catch { await DeleteLogoAsync(relative, studioId); throw; }
+            return relative;
+        }
+        finally { LogoSlots.Release(); }
+    }
+    public async Task DeleteLogoAsync(string? relativePath, int studioId)
+    {
+        if (relativePath == null || !relativePath.StartsWith($"logos/{studioId}/", StringComparison.Ordinal)) return;
+        var path = Resolve(relativePath);
+        if (path == null) return;
+        try { await DeleteAsync(relativePath); }
+        catch (IOException ex) { _logger.LogWarning(ex, "Không thể dọn logo cũ của studio {StudioId}", studioId); }
+        catch (UnauthorizedAccessException ex) { _logger.LogWarning(ex, "Không có quyền dọn logo cũ của studio {StudioId}", studioId); }
+    }
+}
+public sealed class PhotographerException(string message) : Exception(message);
+
+
+
+

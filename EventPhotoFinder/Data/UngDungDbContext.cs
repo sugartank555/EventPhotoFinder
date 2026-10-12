@@ -1,0 +1,136 @@
+﻿
+using EventPhotoFinder.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace EventPhotoFinder.Data;
+
+public class UngDungDbContext : DbContext
+{
+    public UngDungDbContext(
+        DbContextOptions<UngDungDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<NguoiDung> NguoiDungs => Set<NguoiDung>();
+    public DbSet<Studio> Studios => Set<Studio>();
+    public DbSet<GoiDichVu> GoiDichVus => Set<GoiDichVu>();
+    public DbSet<DangKyGoi> DangKyGois => Set<DangKyGoi>();
+    public DbSet<Album> Albums => Set<Album>();
+    public DbSet<HinhAnh> HinhAnhs => Set<HinhAnh>();
+    public DbSet<KhuonMatAnh> KhuonMatAnhs => Set<KhuonMatAnh>();
+    public DbSet<CongViecNen> CongViecNens => Set<CongViecNen>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Đặt tên bảng trong SQL Server
+        modelBuilder.Entity<NguoiDung>().ToTable("NguoiDung");
+        modelBuilder.Entity<Studio>().ToTable("Studio");
+        modelBuilder.Entity<GoiDichVu>().ToTable("GoiDichVu");
+        modelBuilder.Entity<DangKyGoi>().ToTable("DangKyGoi");
+        modelBuilder.Entity<Album>().ToTable("Album");
+        modelBuilder.Entity<HinhAnh>().ToTable("HinhAnh");
+        modelBuilder.Entity<KhuonMatAnh>().ToTable("KhuonMatAnh");
+        modelBuilder.Entity<CongViecNen>().ToTable("CongViecNen");
+
+        // Email duy nhất
+        modelBuilder.Entity<NguoiDung>()
+            .HasIndex(x => x.Email)
+            .IsUnique();
+
+        // Một người dùng sở hữu một Studio
+        modelBuilder.Entity<Studio>()
+            .HasOne(x => x.NguoiDung)
+            .WithOne(x => x.Studio)
+            .HasForeignKey<Studio>(x => x.NguoiDungId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Studio có nhiều Album
+        modelBuilder.Entity<Album>()
+            .HasOne(x => x.Studio)
+            .WithMany(x => x.DanhSachAlbum)
+            .HasForeignKey(x => x.StudioId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Album có nhiều hình ảnh
+        modelBuilder.Entity<HinhAnh>()
+            .HasOne(x => x.Album)
+            .WithMany(x => x.DanhSachAnh)
+            .HasForeignKey(x => x.AlbumId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Hình ảnh có nhiều khuôn mặt
+        modelBuilder.Entity<KhuonMatAnh>()
+            .HasOne(x => x.HinhAnh)
+            .WithMany(x => x.DanhSachKhuonMat)
+            .HasForeignKey(x => x.HinhAnhId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Ảnh bìa Album
+        modelBuilder.Entity<Album>()
+            .HasOne(x => x.AnhBia)
+            .WithMany()
+            .HasForeignKey(x => x.AnhBiaId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Studio đăng ký nhiều gói theo thời gian
+        modelBuilder.Entity<DangKyGoi>()
+            .HasOne(x => x.Studio)
+            .WithMany(x => x.DanhSachDangKyGoi)
+            .HasForeignKey(x => x.StudioId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DangKyGoi>()
+            .HasOne(x => x.GoiDichVu)
+            .WithMany(x => x.DanhSachDangKyGoi)
+            .HasForeignKey(x => x.GoiDichVuId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Công việc nền theo Album
+        modelBuilder.Entity<CongViecNen>()
+            .HasOne(x => x.Album)
+            .WithMany(x => x.DanhSachCongViec)
+            .HasForeignKey(x => x.AlbumId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Công việc nền có thể theo một ảnh
+        modelBuilder.Entity<CongViecNen>()
+            .HasOne(x => x.HinhAnh)
+            .WithMany()
+            .HasForeignKey(x => x.HinhAnhId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Không nhập trùng ảnh từ Drive
+        modelBuilder.Entity<HinhAnh>()
+            .HasIndex(x => new { x.AlbumId, x.MaTepDrive })
+            .IsUnique();
+
+        // Mã chia sẻ duy nhất
+        modelBuilder.Entity<Album>()
+            .HasIndex(x => x.MaChiaSeMaHoa)
+            .IsUnique();
+
+        // Index tìm kiếm
+        modelBuilder.Entity<Album>()
+            .HasIndex(x => new { x.StudioId, x.NgayTao });
+
+        modelBuilder.Entity<KhuonMatAnh>()
+            .HasIndex(x => x.HinhAnhId);
+
+        modelBuilder.Entity<CongViecNen>()
+            .HasIndex(x => new
+            {
+                x.TrangThai,
+                x.LanThuTiepTheo
+            });
+
+        modelBuilder.Entity<CongViecNen>()
+            .HasIndex(x => new
+            {
+                x.TrangThai,
+                x.ThoiDiemHetHanKhoa
+            });
+    }
+}

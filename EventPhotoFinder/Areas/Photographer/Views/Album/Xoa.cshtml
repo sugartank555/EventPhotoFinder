@@ -1,0 +1,3 @@
+@model Album
+@{ViewData["Title"]="Xóa album";}
+<div class="page-heading"><div><a asp-action="ChiTiet" asp-route-id="@Model.Id" class="back-link">← Chi tiết album</a><h1>Xác nhận xóa album</h1></div></div><div class="panel narrow"><h2>@Model.TenAlbum</h2><p>Album sẽ ngừng chia sẻ ngay. Các tác vụ đang chờ sẽ bị hủy và hệ thống ghi yêu cầu dọn thumbnail, preview và dữ liệu nhận diện.</p><div class="alert alert-warning">Ảnh gốc trên Google Drive được giữ nguyên. Album ở trạng thái “Đang xóa” cho đến khi tác vụ dọn dữ liệu hoàn tất.</div><form method="post" asp-action="Xoa" asp-route-id="@Model.Id"><button class="btn btn-danger">Xác nhận xóa album</button><a asp-action="ChiTiet" asp-route-id="@Model.Id" class="btn btn-outline-secondary ms-2">Giữ lại album</a></form></div>

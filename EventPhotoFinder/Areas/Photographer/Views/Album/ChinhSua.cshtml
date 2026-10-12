@@ -1,0 +1,3 @@
+@model AlbumVM
+@{ViewData["Title"]="Cài đặt album";ViewData["Sua"]=true;}
+<div class="page-heading"><div><a asp-action="ChiTiet" asp-route-id="@Context.Request.RouteValues["id"]" class="back-link">← Chi tiết album</a><h1>Cài đặt album</h1><p>Cập nhật thông tin sự kiện, thời hạn và quyền truy cập.</p></div></div><partial name="_Form" model="Model" />
