@@ -1,0 +1,68 @@
+# Deploy CD from GitHub Actions
+
+Workflow: `.github/workflows/deploy-vps.yml`. Branch: `master`.
+Each push runs tests and publishes a Windows x64 framework-dependent application.
+The deployment step runs only when the repository Actions variable
+`VPS_DEPLOY_ENABLED` is exactly `true`. Manual runs use the same setting.
+
+## Repository setup
+
+Open Settings > Secrets and variables > Actions in
+https://github.com/sugartank555/EventPhotoFinder.
+Create these repository secrets:
+
+| Name | Value |
+| --- | --- |
+| VPS_HOST | 103.77.209.38 |
+| VPS_USER | Administrator |
+| VPS_SSH_KEY | Full contents of the dedicated `cd_github_actions` private key |
+| VPS_KNOWN_HOSTS | Verified known_hosts entry for 103.77.209.38 |
+
+Copy the private key on your own computer directly to the secret editor;
+do not paste it into chat or commit it:
+
+```powershell
+Get-Content "$env:USERPROFILE\.ssh\cd_github_actions" -Raw | Set-Clipboard
+```
+
+After comparing the SSH host fingerprint against the one shown on the VPS
+and completing the first SSH connection, copy its saved host key:
+
+```powershell
+ssh-keygen -F 103.77.209.38 -f "$env:USERPROFILE\.ssh\known_hosts" |
+    Where-Object { $_ -notmatch '^#' } | Set-Clipboard
+```
+
+In the Variables tab, create `VPS_DEPLOY_ENABLED` = `true` only after all
+four secrets are present. Open Actions > Build and deploy CD to Windows VPS >
+Run workflow, select `master`, then run the first deployment.
+Subsequent pushes to master deploy automatically after passing tests.
+
+## VPS requirements and behavior
+
+- OpenSSH Server running on port 22 and reachable from GitHub-hosted runners.
+- Dedicated deployment public key already installed and tested on the VPS.
+- IIS application pool `EventPhotoFinder`, physical path `C:\EventPhotoFinder\site`.
+- .NET 8 Hosting Bundle and Visual C++ runtime already installed.
+- Configuration `C:\EventPhotoFinder\config\production.json` remains on the VPS.
+- `site\App_Data\face-models\yunet.onnx` and `sface.onnx` must already exist.
+  Models are excluded from Git, and are preserved during updates.
+- The SSH account must be able to manage the application pool and write to
+  `C:\EventPhotoFinder`. The current setup uses the existing Administrator account.
+
+SSH host checking is enforced. A changed VPS host key must be verified and
+updated in VPS_KNOWN_HOSTS before deployment can resume.
+
+The update is unpacked and checked before stopping the pool. The script saves
+the old website under `C:\EventPhotoFinder\backups\site-<id>`, copies the new
+application into the existing site, checks its DLL checksum, and starts the
+pool. Copy failures restore backed-up files before restarting the pool.
+The website is briefly unavailable during this operation.
+
+This workflow does not migrate the database or provision IIS, TLS certificates,
+configuration, or models. A successful deployment confirms file replacement
+and pool startup; check https://dope.id.vn after each deployment.
+Backups and upload folders are retained; monitor disk space and remove old
+ones after confirming you no longer need them.
+
+To stop automatic deployment, set VPS_DEPLOY_ENABLED to `false`.

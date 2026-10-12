@@ -1,0 +1,60 @@
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)][string]$PackagePath)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+Import-Module WebAdministration
+$site = 'C:\EventPhotoFinder\site'
+$pool = 'EventPhotoFinder'
+if (!(Test-Path -LiteralPath $PackagePath -PathType Leaf)) { throw 'Update ZIP not found.' }
+if (!(Test-Path -LiteralPath "$site\EventPhotoFinder.dll")) { throw 'Existing website not found.' }
+if (!(Test-Path -LiteralPath 'C:\EventPhotoFinder\config\production.json')) { throw 'External production configuration not found.' }
+foreach ($model in @('yunet.onnx','sface.onnx')) {
+    if (!(Test-Path -LiteralPath "$site\App_Data\face-models\$model")) { throw "Missing existing face model: $model" }
+}
+$stamp = [Guid]::NewGuid().ToString('N')
+$stage = "C:\EventPhotoFinder\incoming\stage-$stamp"
+$backup = "C:\EventPhotoFinder\backups\site-$stamp"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $PackagePath).Path)
+try {
+    $stageRoot = [IO.Path]::GetFullPath($stage).TrimEnd('\') + '\'
+    foreach ($entry in $zip.Entries) {
+        $destination = [IO.Path]::GetFullPath((Join-Path $stage $entry.FullName))
+        if (!$destination.StartsWith($stageRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'ZIP contains an invalid file path.' }
+        if ($entry.FullName -match '(?i)(^|[\\/])(App_Data|production\.json|app_offline\.htm)([\\/]|$)') { throw 'ZIP must not replace server data, models or production settings.' }
+    }
+} finally { $zip.Dispose() }
+Expand-Archive -LiteralPath $PackagePath -DestinationPath $stage
+foreach ($file in @('EventPhotoFinder.dll','web.config','wwwroot')) {
+    if (!(Test-Path -LiteralPath (Join-Path $stage $file))) { throw "Incomplete update: $file" }
+}
+$iisSite = Get-Website | Where-Object { [Environment]::ExpandEnvironmentVariables($_.PhysicalPath).TrimEnd('\') -ieq $site }
+if (@($iisSite).Count -ne 1 -or $iisSite.ApplicationPool -ne $pool) { throw 'IIS physical path or application pool does not match this deployment.' }
+New-Item -ItemType Directory -Force -Path 'C:\EventPhotoFinder\backups' | Out-Null
+$backupReady = $false
+try {
+    if ((Get-WebAppPoolState -Name $pool).Value -ne 'Stopped') { Stop-WebAppPool -Name $pool }
+    $released = $false
+    for ($attempt=0; $attempt -lt 30; $attempt++) {
+        try {
+            $handle = [IO.File]::Open("$site\EventPhotoFinder.dll",'Open','ReadWrite','None')
+            $handle.Dispose(); $released = $true; break
+        } catch { Start-Sleep -Seconds 2 }
+    }
+    if (!$released) { throw 'IIS has not released the application DLL.' }
+    Copy-Item -LiteralPath $site -Destination $backup -Recurse
+    $backupReady = $true
+    Get-ChildItem -LiteralPath $stage -Force | Copy-Item -Destination $site -Recurse -Force
+    $expected = (Get-FileHash -LiteralPath "$stage\EventPhotoFinder.dll" -Algorithm SHA256).Hash
+    $actual = (Get-FileHash -LiteralPath "$site\EventPhotoFinder.dll" -Algorithm SHA256).Hash
+    if ($expected -ne $actual) { throw 'Deployed DLL checksum mismatch.' }
+    Start-WebAppPool -Name $pool
+    Write-Output "Deployment complete. Backup: $backup"
+} catch {
+    $failure = $_
+    if ($backupReady) {
+        Get-ChildItem -LiteralPath $backup -Force | Copy-Item -Destination $site -Recurse -Force
+    }
+    if ((Get-WebAppPoolState -Name $pool).Value -eq 'Stopped') { Start-WebAppPool -Name $pool }
+    throw $failure
+}

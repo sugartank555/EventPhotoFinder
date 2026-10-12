@@ -1,0 +1,44 @@
+name: Build and deploy CD to Windows VPS
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test
+        run: |
+          dotnet test EventPhotoFinder.Tests/EventPhotoFinder.Tests.csproj -c Release --verbosity minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+      - name: Publish
+        run: |
+          dotnet publish EventPhotoFinder/EventPhotoFinder.csproj -c Release -r win-x64 --self-contained false -o artifacts/publish
+          if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+          # Models stay on the VPS; they are excluded from this Git repository.
+          Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/update.zip
+      - name: Deploy over SSH
+        if: ${{ vars.VPS_DEPLOY_ENABLED == 'true' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: ./deploy/Send-VpsUpdate.ps1
