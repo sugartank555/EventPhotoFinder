@@ -42,6 +42,7 @@ builder.Services.AddHttpClient<IGoogleDriveClient, GoogleDriveClient>(http => ht
 builder.Services.AddSingleton<DrivePreviewStorage>();
 builder.Services.AddScoped<DriveImportService>();
 builder.Services.AddScoped<DriveOriginalService>();
+builder.Services.AddScoped<DisplayPhotoService>();
 builder.Services.AddHostedService<DriveImportWorker>();
 builder.Services.Configure<FaceRecognitionOptions>(builder.Configuration.GetSection("FaceRecognition"));
 builder.Services.AddSingleton<IFaceEngine, OpenCvFaceEngine>();

@@ -346,7 +346,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             services.AddControllersWithViews().AddApplicationPart(typeof(EventPhotoFinder.Controllers.HomeController).Assembly);
             services.Configure<PhotographerOptions>(o => { o.DataRoot = "App_Data"; o.PublicBaseUrl = "https://photos.example.test"; });
             services.AddSingleton<TestRemotePhotos>(); services.AddSingleton<IRemotePhotoStore>(sp => sp.GetRequiredService<TestRemotePhotos>());
-            services.AddSingleton<FakeDrive>(); services.AddSingleton<IGoogleDriveClient>(sp => sp.GetRequiredService<FakeDrive>()); services.AddScoped<DriveOriginalService>();
+            services.AddSingleton<FakeDrive>(); services.AddSingleton<IGoogleDriveClient>(sp => sp.GetRequiredService<FakeDrive>()); services.AddScoped<DriveOriginalService>(); services.AddScoped<DisplayPhotoService>();
             services.AddSingleton<TestFaceEngine>(); services.AddSingleton<IFaceEngine>(sp => sp.GetRequiredService<TestFaceEngine>()); services.AddScoped<FaceIndexService>(); services.Configure<FaceRecognitionOptions>(o => o.AutoScan = false);
             services.AddScoped<PhotographerAlbumService>(); services.AddScoped<ShareLinkService>(); services.AddSingleton<PrivatePhotoStorage>();
             services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();

@@ -47,14 +47,20 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
             AnhHoanThanh = await photos.CountAsync(x => x.TrangThaiNhanDien == TrangThaiXuLy.HoanThanh, ct),
             AnhLoi = await photos.CountAsync(x => x.TrangThaiNhapAnh == TrangThaiXuLy.ThatBai || x.TrangThaiNhanDien == TrangThaiXuLy.ThatBai, ct),
             Anh = await photos.OrderByDescending(x => x.Id).Take(48).ToListAsync(ct),
-            Jobs = await Db.CongViecNens.AsNoTracking().Where(x => x.AlbumId == id).OrderByDescending(x => x.Id).Take(8).ToListAsync(ct)
+            Jobs = await Db.CongViecNens.AsNoTracking().Where(x => x.AlbumId == id)
+                .OrderByDescending(x => x.TrangThai == TrangThaiCongViec.DangChay)
+                .ThenByDescending(x => x.TrangThai == TrangThaiCongViec.ChoXuLy)
+                .ThenByDescending(x => x.Id).Take(1).ToListAsync(ct)
         });
     }
     [HttpGet] public async Task<IActionResult> TienDo(int id, CancellationToken ct)
     {
         var album = await LayAlbumAsync(id, ct); if (album == null) return NotFound();
         var photos = Db.HinhAnhs.Where(x => x.AlbumId == id);
-        var jobs = await Db.CongViecNens.AsNoTracking().Where(x => x.AlbumId == id).OrderByDescending(x => x.Id).Take(8)
+        var jobs = await Db.CongViecNens.AsNoTracking().Where(x => x.AlbumId == id)
+                .OrderByDescending(x => x.TrangThai == TrangThaiCongViec.DangChay)
+                .ThenByDescending(x => x.TrangThai == TrangThaiCongViec.ChoXuLy)
+                .ThenByDescending(x => x.Id).Take(1)
             .Select(x => new { x.Id, x.TrangThai, x.TienDo, x.LoaiCongViec, x.NoiDungLoi }).ToListAsync(ct);
         var gallery = await photos.AsNoTracking().OrderByDescending(x => x.Id).Take(48)
             .Select(x => new { x.Id, x.TenTepGoc, x.TrangThaiNhapAnh, x.DuongDanAnhNho }).ToListAsync(ct);
@@ -62,7 +68,9 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
             anh = gallery.Select(x => new { id = x.Id, ten = x.TenTepGoc,
                 url = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null
                     ? Url.Action("Xem", "HinhAnh", new { id = x.Id, nho = true, v = x.DuongDanAnhNho.GetHashCode() }) : null,
-                xemUrl = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null ? Url.Action("Goc", "HinhAnh", new { id = x.Id }) : null,
+                xemUrl = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null ? Url.Action("Xem", "HinhAnh", new { id = x.Id, v = x.DuongDanAnhNho.GetHashCode() }) : null,
+                gocUrl = PhotographerUi.ConHieuLuc(album) ? Url.Action("Goc", "HinhAnh", new { id = x.Id, v = x.DuongDanAnhNho?.GetHashCode() }) : null,
+                chonBia = x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh,
                 trangThai = PhotographerUi.Ten(x.TrangThaiNhapAnh) }),
             thongBao = jobs.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x.NoiDungLoi))?.NoiDungLoi,
             trangThai = PhotographerUi.Ten(album.TrangThai), mau = PhotographerUi.Mau(album.TrangThai),
@@ -70,7 +78,7 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
             hoanThanh = await photos.CountAsync(x => x.TrangThaiNhanDien == TrangThaiXuLy.HoanThanh, ct),
             loi = await photos.CountAsync(x => x.TrangThaiNhapAnh == TrangThaiXuLy.ThatBai || x.TrangThaiNhanDien == TrangThaiXuLy.ThatBai, ct),
             dangXuLy = jobs.Any(x => x.TrangThai is TrangThaiCongViec.ChoXuLy or TrangThaiCongViec.DangChay),
-            jobs = jobs.Select(x => new { id = x.Id, trangThai = PhotographerUi.Ten(x.TrangThai), tienDo = Math.Clamp(x.TienDo, 0, 100), loi=x.NoiDungLoi })
+            jobs = jobs.Select(x => new { id = x.Id, ten = PhotographerUi.Ten(x.LoaiCongViec), trangThai = PhotographerUi.Ten(x.TrangThai), tienDo = Math.Clamp(x.TienDo, 0, 100), loi=x.NoiDungLoi })
         });
     }
     [HttpGet] public async Task<IActionResult> ChinhSua(int id, CancellationToken ct)

@@ -59,7 +59,7 @@
             }
             <div class="photo-grid">@foreach(var item in images){
                 <div class="photo-tile match-tile">
-                    <a class="photo-open" data-lightbox data-photo-name="@item.Anh.TenTepGoc" data-photo-id="@item.Anh.Id" href="@Url.Action("Goc","HinhAnh",new{id=item.Anh.Id})" aria-label="Xem ảnh @item.Anh.TenTepGoc"></a>
+                    <a class="photo-open" data-lightbox data-photo-name="@item.Anh.TenTepGoc" data-photo-id="@item.Anh.Id" data-original-url="@Url.Action("Goc","HinhAnh",new{id=item.Anh.Id})" href="@Url.Action("Xem","HinhAnh",new{id=item.Anh.Id})" aria-label="Xem ảnh @item.Anh.TenTepGoc"></a>
                     <img src="@Url.Action("Xem","HinhAnh",new{id=item.Anh.Id,nho=true})" alt="@item.Anh.TenTepGoc" loading="lazy" decoding="async">
                     @if(Model.DaTim){<label class="match-select"><input type="checkbox" name="hinhAnhIds" value="@item.Anh.Id" form="download-selected" data-match-select data-size="@item.Anh.KichThuocTep" aria-label="Chọn ảnh @item.Anh.TenTepGoc"></label>}
                     <a class="match-download" href="@Url.Action("Goc","HinhAnh",new{id=item.Anh.Id,taiVe=true})" aria-label="Tải ảnh gốc @item.Anh.TenTepGoc">↓ Tải gốc</a>

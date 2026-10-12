@@ -70,20 +70,29 @@
     });
     const viewer = document.getElementById('photo-viewer');
     let viewerPhotos = [], viewerIndex = 0, viewerGeneration = 0, viewerTrigger;
-    function showPhoto(index) {
+    function showPhoto(index, original = false) {
         if (!viewerPhotos.length) return;
         viewerIndex = (index + viewerPhotos.length) % viewerPhotos.length;
         const photo = viewerPhotos[viewerIndex], generation = ++viewerGeneration;
-        const download = new URL(photo.href); download.searchParams.set('taiVe', 'true'); document.getElementById('viewer-download').href = download.href;
+        const originalUrl = photo.dataset.originalUrl || photo.href;
+        const download = new URL(originalUrl, location.href); download.searchParams.set('taiVe', 'true'); document.getElementById('viewer-download').href = download.href;
         const stage = document.getElementById('viewer-stage');
         const loading = document.getElementById('viewer-loading');
-        loading.hidden = false; loading.textContent = 'Đang tải ảnh gốc…';
+        loading.hidden = false; loading.textContent = original ? 'Đang tải ảnh gốc…' : 'Đang tải ảnh xem trước…';
+        const originalButton = document.getElementById('viewer-original');
+        originalButton.textContent = original ? 'Xem ảnh nhẹ' : 'Xem ảnh gốc';
+        originalButton.setAttribute('aria-pressed', String(original));
+        const coverId = document.getElementById('viewer-cover-id');
+        if (coverId) {
+            coverId.value = photo.dataset.photoId || '';
+            document.getElementById('viewer-cover').disabled = !coverId.value || photo.dataset.coverAllowed !== 'true';
+        }
         document.getElementById('viewer-counter').textContent = (viewerIndex + 1) + ' / ' + viewerPhotos.length;
         document.getElementById('viewer-name').textContent = photo.dataset.photoName || photo.getAttribute('aria-label');
         const image = new Image(); image.alt = photo.dataset.photoName || 'Ảnh trong album';
         image.addEventListener('load', () => { if (generation === viewerGeneration) loading.hidden = true; });
-        image.addEventListener('error', () => { if (generation === viewerGeneration) loading.textContent = 'Không tải được ảnh gốc. Vui lòng thử mở lại.'; });
-        stage.replaceChildren(image); image.src = photo.href;
+        image.addEventListener('error', () => { if (generation === viewerGeneration) loading.textContent = 'Không tải được ảnh. Vui lòng thử mở lại hoặc chọn chất lượng khác.'; });
+        stage.replaceChildren(image); image.src = original ? originalUrl : photo.href;
         document.getElementById('viewer-prev').disabled = viewerPhotos.length < 2;
         document.getElementById('viewer-next').disabled = viewerPhotos.length < 2;
     }
@@ -95,6 +104,7 @@
         viewer.showModal(); document.body.classList.add('viewer-open');
         showPhoto(viewerPhotos.indexOf(trigger)); document.getElementById('viewer-close').focus();
     });
+    document.getElementById('viewer-original')?.addEventListener('click', () => showPhoto(viewerIndex, document.getElementById('viewer-original').getAttribute('aria-pressed') !== 'true'));
     document.getElementById('viewer-close')?.addEventListener('click', () => viewer.close());
     document.getElementById('viewer-prev')?.addEventListener('click', () => showPhoto(viewerIndex - 1));
     document.getElementById('viewer-next')?.addEventListener('click', () => showPhoto(viewerIndex + 1));
@@ -160,15 +170,31 @@
             const badge = document.getElementById('album-status');
             badge.textContent = state.trangThai;
             badge.className = 'badge tone-' + (['success', 'danger', 'warning', 'info', 'secondary'].includes(state.mau) ? state.mau : 'secondary');
-            state.jobs.forEach(job => {
-                const row = document.querySelector('[data-job-id="' + Number(job.id) + '"]');
-                if (!row) return;
+            const summary = document.querySelector('[data-job-summary]');
+            const job = state.jobs[0];
+            if (summary && job) {
+                let row = summary.querySelector('.job-item');
+                if (!row) {
+                    row = document.createElement('div');
+                    row.className = 'job-item';
+                    row.innerHTML = '<div><strong data-job-name></strong><small><span data-job-number></span> · <span data-job-state></span></small></div><progress max="100"></progress><span data-job-percent></span><p data-job-error class="text-danger" hidden></p>';
+                    summary.replaceChildren(row);
+                }
+                row.dataset.jobId = String(job.id);
+                row.querySelector('[data-job-name]').textContent = job.ten;
+                row.querySelector('[data-job-number]').textContent = '#' + job.id;
                 row.querySelector('[data-job-state]').textContent = job.trangThai;
                 row.querySelector('progress').value = job.tienDo;
+                row.querySelector('progress').setAttribute('aria-label', 'Tiến độ tác vụ ' + job.id);
                 row.querySelector('[data-job-percent]').textContent = job.tienDo + '%';
                 const error = row.querySelector('[data-job-error]');
-                if (error) { error.textContent = job.loi || ''; error.hidden = !job.loi; }
-            });
+                error.textContent = job.loi || '';
+                error.hidden = !job.loi;
+            } else if (summary) {
+                const empty = document.createElement('p');
+                empty.textContent = 'Chưa có tác vụ.';
+                summary.replaceChildren(empty);
+            }
             const gallery = document.getElementById('drive-gallery');
             const signature = JSON.stringify(state.anh);
             if (gallery && signature !== galleryState) {
@@ -196,7 +222,7 @@
                     let opener = tile.querySelector('.photo-open');
                     if (photo.xemUrl) {
                         if (!opener) { opener = document.createElement('a'); opener.className = 'photo-open'; opener.dataset.lightbox = ''; tile.append(opener); }
-                        opener.href = photo.xemUrl; opener.dataset.photoName = photo.ten; opener.dataset.photoId = String(photo.id); opener.setAttribute('aria-label', 'Xem ảnh ' + photo.ten);
+                        opener.href = photo.xemUrl; opener.dataset.originalUrl = photo.gocUrl || photo.xemUrl; opener.dataset.coverAllowed = String(photo.chonBia); opener.dataset.photoName = photo.ten; opener.dataset.photoId = String(photo.id); opener.setAttribute('aria-label', 'Xem ảnh ' + photo.ten);
                     } else { opener?.remove(); }
                     tile.querySelector('strong').textContent = photo.ten; tile.querySelector('strong').title = photo.ten;
                     tile.querySelector('.badge').textContent = photo.trangThai;
@@ -207,9 +233,14 @@
             if (viewer?.open) {
                 const opened = viewerPhotos[viewerIndex];
                 const updated = state.anh.find(photo => String(photo.id) === opened.dataset.photoId);
-                if (updated?.xemUrl && new URL(updated.xemUrl, location.href).href !== document.querySelector('#viewer-stage img')?.src) {
+                if (updated?.xemUrl) {
+                    const changed = new URL(updated.xemUrl, location.href).href !== opened.href;
                     opened.href = updated.xemUrl;
-                    showPhoto(viewerIndex);
+                    opened.dataset.originalUrl = updated.gocUrl || updated.xemUrl;
+                    opened.dataset.coverAllowed = String(updated.chonBia);
+                    const cover = document.getElementById('viewer-cover');
+                    if (cover) cover.disabled = !updated.chonBia;
+                    if (changed) showPhoto(viewerIndex, document.getElementById('viewer-original').getAttribute('aria-pressed') === 'true');
                 }
             }
             failures = 0;

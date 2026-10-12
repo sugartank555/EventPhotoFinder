@@ -7,7 +7,7 @@ using EventPhotoFinder.Services.Photographer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace EventPhotoFinder.Areas.Photographer.Controllers;
-public class HinhAnhController(UngDungDbContext db, PhotographerAlbumService albums, PrivatePhotoStorage storage) : CoSoThoAnhController(db)
+public class HinhAnhController(UngDungDbContext db, PhotographerAlbumService albums, PrivatePhotoStorage storage, DisplayPhotoService display) : CoSoThoAnhController(db)
 {
     [HttpGet] public async Task<IActionResult> Index(int albumId, bool chiLoi = false, string? timKiem = null, int trang = 1, CancellationToken ct = default)
     {
@@ -25,7 +25,9 @@ public class HinhAnhController(UngDungDbContext db, PhotographerAlbumService alb
     {
         var photo = await Db.HinhAnhs.AsNoTracking().Include(x => x.Album).SingleOrDefaultAsync(x => x.Id == id && x.Album.StudioId == StudioId, ct);
         if (photo == null || !PhotographerUi.ConHieuLuc(photo.Album) || (!nho && photo.TrangThaiNhapAnh != TrangThaiXuLy.HoanThanh)) return NotFound();
-        var relative=nho ? photo.DuongDanAnhNho : photo.DuongDanAnhXemTruoc;
+        string? relative;
+        try { relative = await display.GetRelativeAsync(photo, nho, ct); }
+        catch (DriveException ex) { return Problem(title: ex.Message, statusCode: 502); }
         var url=await storage.GetRemoteUrlAsync(relative,null,ct);if(url!=null)return Redirect(url);
         var path = await storage.GetLocalPathAsync(relative,ct);
         if (path == null || !System.IO.File.Exists(path)) return NotFound();
