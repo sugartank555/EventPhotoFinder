@@ -28,6 +28,8 @@ jobs:
         run: |
           dotnet test EventPhotoFinder.Tests/EventPhotoFinder.Tests.csproj -c Release --verbosity minimal
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/tests/Test-UpdateVps.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Deployment script tests failed.' }
       - name: Publish
         run: |
           dotnet publish EventPhotoFinder/EventPhotoFinder.csproj -c Release -r win-x64 --self-contained false -o artifacts/publish

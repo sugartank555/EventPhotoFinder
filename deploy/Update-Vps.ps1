@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$PackagePath)
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version Latest
 Import-Module WebAdministration
 $site = 'C:\EventPhotoFinder\site'
@@ -33,15 +34,39 @@ if (@($iisSite).Count -ne 1 -or $iisSite.ApplicationPool -ne $pool) { throw 'IIS
 New-Item -ItemType Directory -Force -Path 'C:\EventPhotoFinder\backups' | Out-Null
 $backupReady = $false
 try {
+    # Stop-WebAppPool returns before its worker has necessarily exited. IIS normally
+    # grants a worker 90 seconds to drain requests; the old 60-second wait was shorter.
+    $shutdownLimit = [TimeSpan](Get-Item -LiteralPath "IIS:\AppPools\$pool").processModel.shutdownTimeLimit
+    $releaseTimeoutSeconds = [Math]::Max(120, [Math]::Ceiling($shutdownLimit.TotalSeconds) + 30)
+    Write-Output "Stopping application pool $pool; waiting up to $releaseTimeoutSeconds seconds for file release."
     if ((Get-WebAppPoolState -Name $pool).Value -ne 'Stopped') { Stop-WebAppPool -Name $pool }
     $released = $false
-    for ($attempt=0; $attempt -lt 30; $attempt++) {
+    $lastReleaseError = $null
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $releaseTimeoutSeconds) {
         try {
-            $handle = [IO.File]::Open("$site\EventPhotoFinder.dll",'Open','ReadWrite','None')
-            $handle.Dispose(); $released = $true; break
-        } catch { Start-Sleep -Seconds 2 }
+            if ((Get-WebAppPoolState -Name $pool).Value -eq 'Stopped') {
+                # Check native dependencies too, so copying doesn't start while a
+                # recognition/import worker still has a packaged binary open.
+                foreach ($binary in Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object { $_.Extension -in @('.dll', '.exe') }) {
+                    $relative = $binary.FullName.Substring($stageRoot.Length)
+                    $targetBinary = Join-Path $site $relative
+                    if (Test-Path -LiteralPath $targetBinary -PathType Leaf) {
+                        $handle = [IO.File]::Open($targetBinary,'Open','ReadWrite','None')
+                        $handle.Dispose()
+                    }
+                }
+                $released = $true; break
+            }
+        } catch { $lastReleaseError = $_.Exception.Message }
+        Start-Sleep -Seconds 2
     }
-    if (!$released) { throw 'IIS has not released the application DLL.' }
+    $timer.Stop()
+    if (!$released) {
+        $state = (Get-WebAppPoolState -Name $pool).Value
+        throw "IIS did not release the application files after $releaseTimeoutSeconds seconds. Pool: $pool ($state). Last file access error: $lastReleaseError"
+    }
+    Write-Output 'Application files released. Creating backup and applying update.'
     Copy-Item -LiteralPath $site -Destination $backup -Recurse
     $backupReady = $true
     Get-ChildItem -LiteralPath $stage -Force | Copy-Item -Destination $site -Recurse -Force

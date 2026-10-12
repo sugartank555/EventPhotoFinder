@@ -56,8 +56,19 @@ updated in VPS_KNOWN_HOSTS before deployment can resume.
 The update is unpacked and checked before stopping the pool. The script saves
 the old website under `C:\EventPhotoFinder\backups\site-<id>`, copies the new
 application into the existing site, checks its DLL checksum, and starts the
-pool. Copy failures restore backed-up files before restarting the pool.
+pool. Before copying, it waits for the pool to stop and for all packaged DLL/EXE
+files to be released, for at least 120 seconds or the configured IIS
+`processModel.shutdownTimeLimit` plus 30 seconds, whichever is longer.
+The previous 60-second deadline could expire before IIS's default 90-second
+shutdown allowance. Timeout errors include the pool state and underlying file
+access error. Copy failures restore backed-up files before restarting the pool.
 The website is briefly unavailable during this operation.
+
+SSH commands use text output and disable PowerShell progress records to avoid
+CLIXML archive progress flooding the Actions log. The workflow also runs
+`deploy/tests/Test-UpdateVps.ps1` in Windows PowerShell 5.1 using local fixtures
+and mocked IIS cmdlets/time: delayed native DLL release, longer configured
+shutdown limits, and timeout recovery are checked without accessing IIS.
 
 This workflow does not migrate the database or provision IIS, TLS certificates,
 configuration, or models. A successful deployment confirms file replacement

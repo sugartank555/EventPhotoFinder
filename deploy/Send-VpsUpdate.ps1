@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version Latest
 foreach ($name in @('VPS_HOST','VPS_USER','VPS_SSH_KEY','VPS_KNOWN_HOSTS')) {
     if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) { throw "Missing GitHub secret: $name" }
@@ -17,13 +18,13 @@ try {
     $remoteFolder = "C:/EventPhotoFinder/incoming/$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
     $prepare = "New-Item -ItemType Directory -Force -Path '$remoteFolder' | Out-Null"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($prepare))
-    & ssh.exe @sshOptions $target "powershell.exe -NoProfile -NonInteractive -EncodedCommand $encoded"
+    & ssh.exe @sshOptions $target "powershell.exe -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand $encoded"
     if ($LASTEXITCODE -ne 0) { throw 'Cannot prepare the VPS upload folder.' }
     & scp.exe @sshOptions 'artifacts/update.zip' 'deploy/Update-Vps.ps1' "${target}:$remoteFolder/"
     if ($LASTEXITCODE -ne 0) { throw 'Upload failed.' }
     $deploy = "& '$remoteFolder/Update-Vps.ps1' -PackagePath '$remoteFolder/update.zip'"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($deploy))
-    & ssh.exe @sshOptions $target "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    & ssh.exe @sshOptions $target "powershell.exe -NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand $encoded"
     if ($LASTEXITCODE -ne 0) { throw 'VPS deployment failed. Check the output above.' }
 } finally {
     # Only remove the temporary key files created by this script.
