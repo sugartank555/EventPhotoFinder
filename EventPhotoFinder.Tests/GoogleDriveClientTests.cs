@@ -7,6 +7,86 @@ namespace EventPhotoFinder.Tests;
 public class GoogleDriveClientTests
 {
     [Fact]
+    public async Task ApiAccessFailureFallsBackToPublicOriginalWithoutForwardingApiKey()
+    {
+        var hosts = new List<string>();
+        var bytes = new byte[] { 1, 2, 3, 4 };
+        var client = new GoogleDriveClient(new HttpClient(new Handler(request =>
+        {
+            hosts.Add(request.RequestUri!.Host);
+            if (request.RequestUri.Host == "www.googleapis.com")
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("{}") };
+            Assert.Equal("drive.usercontent.google.com", request.RequestUri.Host);
+            Assert.DoesNotContain("api-secret", request.RequestUri.AbsoluteUri);
+            Assert.False(request.Headers.Contains("X-Goog-Api-Key"));
+            Assert.False(request.Headers.Contains("X-Goog-Drive-Resource-Keys"));
+            Assert.Contains("resourcekey=file-key", request.RequestUri.Query);
+            var content = new ByteArrayContent(bytes);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        })), Microsoft.Extensions.Options.Options.Create(new GoogleDriveOptions { ApiKey = "api-secret" }));
+        Assert.Equal(bytes, await client.DownloadAsync(new DriveImage("image", "photo.jpg", "image/jpeg", 4, "file-key", null, null, null, true), default));
+        Assert.Equal(new[] { "www.googleapis.com", "drive.usercontent.google.com" }, hosts);
+    }
+
+    [Fact]
+    public async Task PublicFallbackRejectsRedirectOutsideGoogleWithoutRequestingIt()
+    {
+        var requests = 0;
+        var client = new GoogleDriveClient(new HttpClient(new Handler(request =>
+        {
+            requests++;
+            if (request.RequestUri!.Host == "www.googleapis.com")
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("{}") };
+            var response = new HttpResponseMessage(HttpStatusCode.Redirect);
+            response.Headers.Location = new Uri("https://private.example/secret");
+            return response;
+        })), Microsoft.Extensions.Options.Options.Create(new GoogleDriveOptions { ApiKey = "api-secret" }));
+        var error = await Assert.ThrowsAsync<DriveException>(() => client.DownloadAsync(new DriveImage("image", "photo.jpg", "image/jpeg", 4, null, null, null, null, true), default));
+        Assert.Equal("DRIVE_ACCESS", error.Code);
+        Assert.Equal(2, requests);
+    }
+
+    [Theory]
+    [InlineData("text/html", 100, "IMAGE_TYPE")]
+    [InlineData("image/jpeg", 201L * 1024 * 1024, "IMAGE_TOO_LARGE")]
+    public async Task PublicFallbackKeepsMimeAndSizeValidation(string mime, long length, string code)
+    {
+        var client = new GoogleDriveClient(new HttpClient(new Handler(request =>
+        {
+            if (request.RequestUri!.Host == "www.googleapis.com")
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("{}") };
+            var content = new ByteArrayContent(new byte[] { 1 });
+            content.Headers.ContentLength = length;
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mime);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        })), Microsoft.Extensions.Options.Options.Create(new GoogleDriveOptions { ApiKey = "api-secret" }));
+        var error = await Assert.ThrowsAsync<DriveException>(() => client.DownloadAsync(new DriveImage("image", "photo.jpg", "image/jpeg", 4, null, null, null, null, true), default));
+        Assert.Equal(code, error.Code);
+    }
+
+    [Theory]
+    [InlineData("downloadQuotaExceeded", "DRIVE_DOWNLOAD_QUOTA", false)]
+    [InlineData("dailyLimitExceeded", "DRIVE_DAILY_QUOTA", false)]
+    [InlineData("quotaExceeded", "DRIVE_QUOTA", true)]
+    [InlineData("userRateLimitExceeded", "DRIVE_QUOTA", true)]
+    [InlineData("insufficientFilePermissions", "DRIVE_FILE_PERMISSION", false)]
+    public async Task Download403DistinguishesQuotaFromFilePermissions(string reason, string code, bool transient)
+    {
+        var requests = 0;
+        var client = new GoogleDriveClient(new HttpClient(new Handler(_ => {
+            requests++;
+            return new HttpResponseMessage(HttpStatusCode.Forbidden) {
+            Content = new StringContent("{\"error\":{\"errors\":[{\"reason\":\"" + reason + "\"}],\"message\":\"private-secret\"}}", Encoding.UTF8, "application/json")
+        }; })), Microsoft.Extensions.Options.Options.Create(new GoogleDriveOptions { ApiKey = "private-secret" }));
+        var error = await Assert.ThrowsAsync<DriveException>(() => client.DownloadAsync(new DriveImage("image", "photo.jpg", "image/jpeg", 100, null, null, null, null, true), default));
+        Assert.Equal(code, error.Code);
+        Assert.Equal(transient, error.Transient);
+        Assert.DoesNotContain("private-secret", error.Message);
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
     public async Task UsesResourceKeyAndPaginatesWithoutPuttingApiKeyInUrl()
     {
         var handler = new Handler(request => {

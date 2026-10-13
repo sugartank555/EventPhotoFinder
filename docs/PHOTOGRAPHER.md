@@ -119,3 +119,9 @@ Lightbox luôn gọi `/Photographer/HinhAnh/Goc/{id}`. Nếu bản gốc đã l�
 
 Lưới dùng thumbnail v3 tối đa 2400px, JPEG quality 100. Đồng bộ tự nâng cấp thumbnail cũ; nếu bản gốc đã có và version không đổi, dùng bản gốc trên ổ đĩa để tạo lại ảnh lưới. Giới hạn file Drive mặc định và giới hạn tối đa cấu hình là 200 MB, kiểm tra cả metadata, Content-Length và số byte thực nhận. Tải bản gốc có thời hạn 180 giây. Giới hạn 40 triệu pixel khi giải mã vẫn được áp dụng độc lập. Trong lúc nhập, ảnh nhỏ của Drive có thể hiện tạm rồi thay bằng thumbnail v3 khi bản gốc xử lý xong.
 
+
+## Ảnh công khai tải được bằng trình duyệt nhưng API báo DRIVE_ACCESS
+
+Importer ưu tiên Drive API `alt=media`. Nếu API trả lỗi truy cập chung `DRIVE_ACCESS`, thử đường tải công khai trên `drive.usercontent.google.com` mà không gửi API key hoặc header resource-key của API. Đường dự phòng vẫn kiểm tra MIME JPEG/PNG/octet-stream, giới hạn dung lượng và giải mã ảnh như đường API; không nhận trang HTML xác nhận tải. Chuyển hướng chỉ được theo đến HTTPS Google Drive/usercontent, tối đa ba lần.
+
+Không dùng đường dự phòng khi `canDownload=false`, API key cấu hình sai, Google trả lỗi quyền cụ thể hoặc lỗi quota đã nhận diện. Thông báo tách `DRIVE_FILE_PERMISSION`, `DRIVE_DOWNLOAD_QUOTA`, `DRIVE_DAILY_QUOTA` và `DRIVE_QUOTA`. Sau deploy, thử lại một ảnh lỗi trước; nếu thành công có thể **Đồng bộ từ Drive** để nhập lại các ảnh lỗi còn lại. Ảnh gốc đã nhập thành công, cùng phiên bản nguồn, vẫn được bỏ qua.

@@ -23,12 +23,18 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
         var status = response.StatusCode;
         var body = await response.Content.ReadAsStringAsync(ct);
         response.Dispose();
-        if ((int)status == 429 || (int)status >= 500 || body.Contains("rateLimitExceeded") || body.Contains("userRateLimitExceeded")) throw new DriveException("DRIVE_QUOTA", "Google Drive đang giới hạn lượt tải. Hệ thống sẽ thử lại sau.", true);
+        if (body.Contains("downloadQuotaExceeded", StringComparison.Ordinal))
+            throw new DriveException("DRIVE_DOWNLOAD_QUOTA", "Google Drive đã giới hạn tải ảnh gốc của tệp này. Chờ giới hạn được gỡ rồi thử lại; đây không phải lỗi quyền chia sẻ.");
+        if (body.Contains("dailyLimitExceeded", StringComparison.Ordinal))
+            throw new DriveException("DRIVE_DAILY_QUOTA", "Dự án Google Drive API đã hết hạn mức trong ngày. Kiểm tra Quotas của dự án trên Google Cloud, sau đó đồng bộ lại khi hạn mức được khôi phục.");
+        if ((int)status == 429 || (int)status >= 500 || body.Contains("rateLimitExceeded") || body.Contains("userRateLimitExceeded") || body.Contains("quotaExceeded", StringComparison.Ordinal)) throw new DriveException("DRIVE_QUOTA", "Google Drive đang giới hạn lượt tải. Hệ thống sẽ thử lại sau.", true);
         if(body.Contains("API_KEY_IP_ADDRESS_BLOCKED"))throw new DriveException("DRIVE_KEY_IP_BLOCKED","Google đang chặn IP máy chủ. Thêm IP public của VPS vào danh sách IP được phép dùng Google Drive API key.");
         if(body.Contains("API_KEY_HTTP_REFERRER_BLOCKED"))throw new DriveException("DRIVE_KEY_REFERRER_BLOCKED","API key đang giới hạn theo website, nhưng ảnh được tải từ máy chủ. Dùng API key cho máy chủ với giới hạn IP của VPS.");
         if(body.Contains("API_KEY_SERVICE_BLOCKED"))throw new DriveException("DRIVE_KEY_SERVICE_BLOCKED","API key chưa cho phép Google Drive API. Kiểm tra API restrictions của khóa trên Google Cloud.");
         if (body.Contains("API_KEY_INVALID") || body.Contains("keyInvalid") || body.Contains("accessNotConfigured") || body.Contains("SERVICE_DISABLED")) throw new DriveException("DRIVE_API_KEY", "API key không hợp lệ hoặc Google Drive API chưa được bật.");
-        if (status is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.NotFound) throw new DriveException("DRIVE_ACCESS", "Không truy cập được nguồn ảnh. Kiểm tra quyền 'Bất kỳ ai có liên kết', quyền tải xuống và resource key.");
+        if (body.Contains("insufficientFilePermissions", StringComparison.Ordinal) || body.Contains("insufficientPermissions", StringComparison.Ordinal))
+            throw new DriveException("DRIVE_FILE_PERMISSION", "Google Drive từ chối quyền truy cập ảnh gốc. Kiểm tra quyền chia sẻ và quyền tải của từng ảnh bằng tab ẩn danh, không chỉ quyền của thư mục.");
+        if (status is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.NotFound) throw new DriveException("DRIVE_ACCESS", $"Google Drive từ chối ảnh gốc (HTTP {(int)status}). Kiểm tra quyền 'Bất kỳ ai có liên kết', quyền tải của từng ảnh và resource key. Thumbnail có thể vẫn hiển thị khi ảnh gốc bị từ chối.");
         throw new DriveException("DRIVE_REQUEST", "Google Drive không chấp nhận yêu cầu. Kiểm tra liên kết thư mục và cấu hình API.");
     }
     public async Task CheckFolderAsync(string id, string? resourceKey, CancellationToken ct)
@@ -91,7 +97,16 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
         if (!file.CanDownload) throw new DriveException("DRIVE_DOWNLOAD_DISABLED", "Chủ sở hữu đã tắt quyền tải ảnh.");
         if (file.Size > limit) throw new DriveException("IMAGE_TOO_LARGE", $"Ảnh vượt giới hạn {limit / 1024 / 1024} MB.");
         using var request = Request($"files/{Uri.EscapeDataString(file.Id)}?alt=media", file.Id, file.ResourceKey);
-        using var response = await SendAsync(request, ct);
+        HttpResponseMessage download;
+        try { download = await SendAsync(request, ct); }
+        catch (DriveException ex) when (ex.Code == "DRIVE_ACCESS")
+        {
+            // A publicly shared blob can be downloadable in an anonymous browser
+            // even when the API rejects alt=media. Never use this for explicit
+            // download restrictions, permission reasons or quota errors.
+            download = await DownloadPublicAsync(file, ct);
+        }
+        using var response = download;
         if (response.Content.Headers.ContentLength > limit) throw new DriveException("IMAGE_TOO_LARGE", "Ảnh vượt dung lượng cho phép.");
         var mime = response.Content.Headers.ContentType?.MediaType;
         if (mime is not ("image/jpeg" or "image/png" or "application/octet-stream")) throw new DriveException("IMAGE_TYPE", "Drive không trả về ảnh JPEG/PNG.");
@@ -100,6 +115,37 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
         while ((read = await stream.ReadAsync(buffer, ct)) > 0)
         { if (memory.Length + read > limit) throw new DriveException("IMAGE_TOO_LARGE", "Ảnh vượt dung lượng cho phép."); await memory.WriteAsync(buffer.AsMemory(0,read), ct); }
         return memory.ToArray();
+    }
+    private async Task<HttpResponseMessage> DownloadPublicAsync(DriveImage file, CancellationToken ct)
+    {
+        var address = new Uri("https://drive.usercontent.google.com/download?id=" + Uri.EscapeDataString(file.Id) + "&export=download"
+            + (file.ResourceKey == null ? "" : "&resourcekey=" + Uri.EscapeDataString(file.ResourceKey)));
+        for (var redirects = 0; redirects <= 3; redirects++)
+        {
+            // Fresh requests carry neither the API key nor resource-key headers.
+            using var request = new HttpRequestMessage(HttpMethod.Get, address);
+            HttpResponseMessage response;
+            try { response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct); }
+            catch (HttpRequestException) { throw new DriveException("DRIVE_NETWORK", "Không kết nối được đường tải công khai của Google Drive. Hệ thống sẽ thử lại.", true); }
+            if (response.IsSuccessStatusCode) return response;
+            if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
+            {
+                var location = response.Headers.Location;
+                response.Dispose();
+                if (location == null || redirects == 3) break;
+                var next = new Uri(address, location);
+                if (next.Scheme != "https" || !next.IsDefaultPort || next.UserInfo.Length != 0 ||
+                    !(next.Host.Equals("drive.usercontent.google.com", StringComparison.OrdinalIgnoreCase) ||
+                      next.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase))) break;
+                address = next;
+                continue;
+            }
+            var status = (int)response.StatusCode;
+            response.Dispose();
+            if (status == 429 || status >= 500) throw new DriveException("DRIVE_QUOTA", "Đường tải công khai của Google Drive đang giới hạn lượt tải. Hệ thống sẽ thử lại.", true);
+            throw new DriveException("DRIVE_ACCESS", $"Cả API và đường tải công khai đều từ chối ảnh gốc (HTTP {status}). Kiểm tra quyền tải của ảnh bằng tab ẩn danh.");
+        }
+        throw new DriveException("DRIVE_ACCESS", "Google Drive không trả về đường tải công khai hợp lệ cho ảnh gốc.");
     }
     private static string? Text(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString() : null;
 }
