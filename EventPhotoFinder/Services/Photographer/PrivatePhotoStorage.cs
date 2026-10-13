@@ -7,6 +7,7 @@ namespace EventPhotoFinder.Services.Photographer;
 public sealed class PrivatePhotoStorage
 {
     private static readonly SemaphoreSlim LogoSlots = new(2);
+    private static readonly SemaphoreSlim[] Downloads = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
     private readonly string _root;
     private readonly IRemotePhotoStore? _remote;
     public bool RemoteEnabled => _remote?.Enabled == true;
@@ -34,6 +35,7 @@ public sealed class PrivatePhotoStorage
     }
     public async Task WriteAsync(string relative,byte[] bytes,CancellationToken ct)
     {
+        using var measurement = EventPhotoFinder.Services.GoogleDrive.PhotoPipelineMetrics.Measure("storage.write");
         var path=Resolve(relative) ?? throw new IOException("Đường dẫn ảnh không hợp lệ.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -44,7 +46,14 @@ public sealed class PrivatePhotoStorage
     {
         var path=Resolve(relative);if(path==null)return null;
         if(File.Exists(path))return path;
-        return RemoteEnabled && await _remote!.DownloadAsync(relative!,path,ct) ? path : null;
+        if (!RemoteEnabled) return null;
+        var gate = Downloads[(uint)StringComparer.Ordinal.GetHashCode(path) % (uint)Downloads.Length];
+        if (!await gate.WaitAsync(TimeSpan.FromSeconds(30), ct)) throw new IOException("Ảnh đang được tải. Vui lòng thử lại.");
+        try {
+            if (File.Exists(path)) return path;
+            return await _remote!.DownloadAsync(relative!,path,ct) ? path : null;
+        }
+        finally { gate.Release(); }
     }
     public async Task<string?> GetRemoteUrlAsync(string? relative,string? downloadName,CancellationToken ct)
     {

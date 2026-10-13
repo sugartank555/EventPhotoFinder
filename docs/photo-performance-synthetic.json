@@ -1,0 +1,93 @@
+{
+  "source": "synthetic JPEG 3000x2000, seeded noise/gradient, local disk, five samples; before detailBytes is the shared lightbox original",
+  "originalBytes": 3506481,
+  "before": [
+    {
+      "processingMs": 468.1626,
+      "privateGridBytes": 109932,
+      "sharedGridBytes": 3416068,
+      "detailBytes": 3506481,
+      "storedVariantBytes": 4067108,
+      "displayDecodes": 2
+    },
+    {
+      "processingMs": 488.9998,
+      "privateGridBytes": 109932,
+      "sharedGridBytes": 3416068,
+      "detailBytes": 3506481,
+      "storedVariantBytes": 4067108,
+      "displayDecodes": 2
+    },
+    {
+      "processingMs": 497.1138,
+      "privateGridBytes": 109932,
+      "sharedGridBytes": 3416068,
+      "detailBytes": 3506481,
+      "storedVariantBytes": 4067108,
+      "displayDecodes": 2
+    },
+    {
+      "processingMs": 416.628,
+      "privateGridBytes": 109932,
+      "sharedGridBytes": 3416068,
+      "detailBytes": 3506481,
+      "storedVariantBytes": 4067108,
+      "displayDecodes": 2
+    },
+    {
+      "processingMs": 487.0731,
+      "privateGridBytes": 109932,
+      "sharedGridBytes": 3416068,
+      "detailBytes": 3506481,
+      "storedVariantBytes": 4067108,
+      "displayDecodes": 2
+    }
+  ],
+  "after": [
+    {
+      "processingMs": 222.4297,
+      "coldResolveMs": 5.22,
+      "warmResolveMs": 0.0022,
+      "gridBytes": 116543,
+      "detailBytes": 540117,
+      "storedVariantBytes": 656660,
+      "displayDecodes": 0
+    },
+    {
+      "processingMs": 210.6395,
+      "coldResolveMs": 0.0128,
+      "warmResolveMs": 0.0016,
+      "gridBytes": 116543,
+      "detailBytes": 540117,
+      "storedVariantBytes": 656660,
+      "displayDecodes": 0
+    },
+    {
+      "processingMs": 188.3646,
+      "coldResolveMs": 0.0455,
+      "warmResolveMs": 0.002,
+      "gridBytes": 116543,
+      "detailBytes": 540117,
+      "storedVariantBytes": 656660,
+      "displayDecodes": 0
+    },
+    {
+      "processingMs": 198.8581,
+      "coldResolveMs": 0.0067,
+      "warmResolveMs": 0.0009,
+      "gridBytes": 116543,
+      "detailBytes": 540117,
+      "storedVariantBytes": 656660,
+      "displayDecodes": 0
+    },
+    {
+      "processingMs": 211.6034,
+      "coldResolveMs": 0.0086,
+      "warmResolveMs": 0.0069,
+      "gridBytes": 116543,
+      "detailBytes": 540117,
+      "storedVariantBytes": 656660,
+      "displayDecodes": 0
+    }
+  ]
+}

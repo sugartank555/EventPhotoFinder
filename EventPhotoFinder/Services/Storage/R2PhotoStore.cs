@@ -29,6 +29,7 @@ public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
 {
     private readonly R2Options _options;private readonly IAmazonS3? _client;
     private readonly MemoryCache _knownObjects=new(new MemoryCacheOptions{SizeLimit=3000});
+    private readonly SemaphoreSlim[] metadataGates=Enumerable.Range(0,64).Select(_=>new SemaphoreSlim(1)).ToArray();
     public bool Enabled=>_options.Enabled;
     public R2PhotoStore(IOptions<R2Options> options)
     {
@@ -84,12 +85,20 @@ public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
     public async Task<string?> GetUrlAsync(string relative,string? downloadName,CancellationToken ct)
     {
         if(!Enabled)return null;var key=ObjectKey(relative);
-        if(!_knownObjects.TryGetValue(key,out bool exists) || !exists){
-            try{await _client!.GetObjectMetadataAsync(new GetObjectMetadataRequest{BucketName=_options.BucketName,Key=key},ct);Remember(key);}
-            catch(AmazonS3Exception ex)when(ex.StatusCode==HttpStatusCode.NotFound){return null;}
+        if(!_knownObjects.TryGetValue(key,out bool exists)) {
+            var gate=metadataGates[(uint)StringComparer.Ordinal.GetHashCode(key) % (uint)metadataGates.Length];
+            await gate.WaitAsync(ct);
+            try {
+                if(!_knownObjects.TryGetValue(key,out exists)) {
+                    try{await _client!.GetObjectMetadataAsync(new GetObjectMetadataRequest{BucketName=_options.BucketName,Key=key},ct);Remember(key);exists=true;}
+                    catch(AmazonS3Exception ex)when(ex.StatusCode==HttpStatusCode.NotFound){_knownObjects.Set(key,false,new MemoryCacheEntryOptions{Size=1,AbsoluteExpirationRelativeToNow=TimeSpan.FromSeconds(3)});exists=false;}
+                }
+            }
+            finally{gate.Release();}
         }
+        if(!exists)return null;
         var request=new GetPreSignedUrlRequest{BucketName=_options.BucketName,Key=key,Verb=HttpVerb.GET,Expires=DateTime.UtcNow.AddSeconds(Math.Clamp(_options.SignedUrlSeconds,15,120))};
-        request.ResponseHeaderOverrides.CacheControl="private, no-store";
+        request.ResponseHeaderOverrides.CacheControl=downloadName == null ? $"private, max-age={Math.Min(60,Math.Clamp(_options.SignedUrlSeconds,15,120))}, immutable" : "private, no-store";
         if(downloadName!=null)request.ResponseHeaderOverrides.ContentDisposition="attachment; filename*=UTF-8''"+Uri.EscapeDataString(Path.GetFileName(downloadName.Replace((char)92,(char)47)));
         return await _client!.GetPreSignedURLAsync(request);
     }

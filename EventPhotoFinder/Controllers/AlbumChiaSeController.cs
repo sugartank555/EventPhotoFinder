@@ -1,4 +1,5 @@
 using System.Globalization;
+using EventPhotoFinder.Areas.Photographer.ViewModels;
 using EventPhotoFinder.Data;
 using EventPhotoFinder.Models;
 using EventPhotoFinder.Models.Enums;
@@ -17,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 namespace EventPhotoFinder.Controllers;
 [AllowAnonymous,AutoValidateAntiforgeryToken,Route("a/{token}")]
-public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess access,PrivatePhotoStorage storage,DriveOriginalService originals,IFaceEngine engine,PhotographerAlbumService plans,IOptions<FaceRecognitionOptions> options):Controller
+public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess access,PrivatePhotoStorage storage,DriveOriginalService originals,IFaceEngine engine,PhotographerAlbumService plans,IOptions<FaceRecognitionOptions> options,DisplayPhotoService display):Controller
 {
     public override void OnActionExecuting(ActionExecutingContext context)
     {
@@ -66,26 +67,32 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
         }catch(FaceException ex){error=ex.Message;}
         return View("Index",await BuildAsync(album,token,grant,1,error,ct));
     }
-    private async Task<SharedAlbumVM> BuildAsync(Album album,string token,AlbumAccess? grant,int page,string? error,CancellationToken ct)
+    private async Task<SharedAlbumVM> BuildAsync(Album album,string token,AlbumAccess? grant,int page,string? error,CancellationToken ct,bool includeFaceReady=true)
     {
         var model=new SharedAlbumVM{Album=album,Token=token,Locked=grant==null,Filtered=grant?.Filtered==true,Error=error};
         if(grant==null)return model;
-        model.FaceReady=engine.Ready && (await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat==true;
+        model.FaceReady=includeFaceReady && engine.Ready && (await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat==true;
         var query=db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)));
         if(!album.ChoPhepXemTatCaAnh || grant.Filtered)query=query.Where(p=>grant.PhotoIds.Contains(p.Id));
-        model.Total=await query.CountAsync(ct);model.Page=Math.Clamp(page,1,model.Pages);
-        model.Completed=await query.CountAsync(p=>p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh,ct);
+        var stats=await query.GroupBy(p=>p.AlbumId).Select(g=>new{total=g.Count(),completed=g.Count(p=>p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh)}).SingleOrDefaultAsync(ct);
+        model.Total=stats?.total??0;model.Completed=stats?.completed??0;model.Page=Math.Clamp(page,1,model.Pages);
         model.Pending=await db.CongViecNens.AnyAsync(j=>j.AlbumId==album.Id && (j.LoaiCongViec==LoaiCongViec.NhapAnhTuDrive || j.LoaiCongViec==LoaiCongViec.DongBoDrive) && (j.TrangThai==TrangThaiCongViec.ChoXuLy || j.TrangThai==TrangThaiCongViec.DangChay),ct);
         model.Photos=await query.OrderBy(p=>p.Id).Skip((model.Page-1)*48).Take(48).ToListAsync(ct);return model;
     }
     [HttpGet("tien-do")]
-    public async Task<IActionResult> Progress(string token,bool filtered=false,CancellationToken ct=default)
+    public async Task<IActionResult> Progress(string token,bool filtered=false,int page=1,CancellationToken ct=default)
     {
         var album=await access.FindAsync(token,ct);if(album==null)return NotFound();
         var grant=access.Access(HttpContext,album);if(grant==null)return NotFound();
         if(album.ChoPhepXemTatCaAnh && !filtered)grant=access.Create(album);
-        var model=await BuildAsync(album,token,grant,1,null,ct);
-        return Json(new{total=model.Total,completed=model.Completed,pending=model.Pending});
+        var model=await BuildAsync(album,token,grant,page,null,ct,false);
+        return Json(new{total=model.Total,completed=model.Completed,pending=model.Pending, pages=model.Pages,
+            anh=model.Photos.Select(p=>new { id=p.Id,ten=p.TenTepGoc,width=p.ChieuRong,height=p.ChieuCao,
+                url=Url.Action("Photo",new{token,id=p.Id,nho=true,v=PhotographerUi.PhotoRevision(p.DuongDanAnhNho)}),
+                xemUrl=Url.Action("Photo",new{token,id=p.Id,v=PhotographerUi.PhotoRevision(p.DuongDanAnhNho)}),
+                gocUrl=Url.Action("Photo",new{token,id=p.Id,taiVe=true}),
+                gocSanSang=p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh,chonBia=false,
+                taiAnh=album.ChoPhepTaiAnh,size=p.KichThuocTep,trangThai=PhotographerUi.Ten(p.TrangThaiNhapAnh) })});
     }
     [HttpGet("anh/{id:int}")]
     public async Task<IActionResult> Photo(string token,int id,bool nho=false,bool taiVe=false,CancellationToken ct=default)
@@ -93,11 +100,12 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
         var album=await access.FindAsync(token,ct);if(album==null)return NotFound();
         var grant=access.Access(HttpContext,album);if(grant==null || !SharedAlbumAccess.CanView(album,grant,id) || (taiVe && !album.ChoPhepTaiAnh))return NotFound();
         var photo=await db.HinhAnhs.AsNoTracking().SingleOrDefaultAsync(p=>p.Id==id && p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)),ct);if(photo==null || (taiVe && photo.TrangThaiNhapAnh!=TrangThaiXuLy.HoanThanh))return NotFound();
-        var previewOnly=nho || photo.TrangThaiNhapAnh!=TrangThaiXuLy.HoanThanh;
+
         string? url;string? path;
         try{
-            url=previewOnly?await storage.GetRemoteUrlAsync(photo.DuongDanAnhNho,null,ct):await originals.GetRemoteUrlAsync(photo,taiVe?photo.TenTepGoc:null,ct);
-            path=url!=null?null:previewOnly?await storage.GetLocalPathAsync(photo.DuongDanAnhNho,ct):await originals.GetPathAsync(photo,ct);
+            var relative = taiVe ? null : await display.GetRelativeAsync(photo,nho,ct);
+            url=taiVe?await originals.GetRemoteUrlAsync(photo,photo.TenTepGoc,ct):await storage.GetRemoteUrlAsync(relative,null,ct);
+            path=url!=null?null:taiVe?await originals.GetPathAsync(photo,ct):await storage.GetLocalPathAsync(relative,ct);
         }catch(DriveException){return StatusCode(502,"Chưa tải được ảnh. Vui lòng thử lại.");}
         var fresh=await access.FindAsync(token,ct);if(fresh==null || SharedAlbumAccess.Revision(fresh)!=grant.Revision)return NotFound();
         if(url!=null)return Redirect(url);

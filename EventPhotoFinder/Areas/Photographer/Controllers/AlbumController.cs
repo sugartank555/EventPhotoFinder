@@ -46,7 +46,7 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
             Album = album, TongAnh = await photos.CountAsync(ct),
             AnhHoanThanh = await photos.CountAsync(x => x.TrangThaiNhanDien == TrangThaiXuLy.HoanThanh, ct),
             AnhLoi = await photos.CountAsync(x => x.TrangThaiNhapAnh == TrangThaiXuLy.ThatBai || x.TrangThaiNhanDien == TrangThaiXuLy.ThatBai, ct),
-            Anh = await photos.OrderByDescending(x => x.Id).Take(48).ToListAsync(ct),
+            Anh = await photos.OrderBy(x => x.Id).Take(48).ToListAsync(ct),
             Jobs = await Db.CongViecNens.AsNoTracking().Where(x => x.AlbumId == id)
                 .OrderByDescending(x => x.TrangThai == TrangThaiCongViec.DangChay)
                 .ThenByDescending(x => x.TrangThai == TrangThaiCongViec.ChoXuLy)
@@ -62,22 +62,31 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
                 .ThenByDescending(x => x.TrangThai == TrangThaiCongViec.ChoXuLy)
                 .ThenByDescending(x => x.Id).Take(1)
             .Select(x => new { x.Id, x.TrangThai, x.TienDo, x.LoaiCongViec, x.NoiDungLoi }).ToListAsync(ct);
-        var gallery = await photos.AsNoTracking().OrderByDescending(x => x.Id).Take(48)
-            .Select(x => new { x.Id, x.TenTepGoc, x.TrangThaiNhapAnh, x.DuongDanAnhNho }).ToListAsync(ct);
+        var gallery = await photos.AsNoTracking().OrderBy(x => x.Id).Take(48)
+            .Select(x => new { x.Id, x.TenTepGoc, x.TrangThaiNhapAnh, x.DuongDanAnhNho, x.ChieuRong, x.ChieuCao }).ToListAsync(ct);
+        var counts = await photos.GroupBy(x => x.AlbumId).Select(g => new {
+            total=g.Count(), faces=g.Count(x=>x.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh),
+            errors=g.Count(x=>x.TrangThaiNhapAnh==TrangThaiXuLy.ThatBai || x.TrangThaiNhanDien==TrangThaiXuLy.ThatBai),
+            imported=g.Count(x=>x.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh), failed=g.Count(x=>x.TrangThaiNhapAnh==TrangThaiXuLy.ThatBai),
+            pending=g.Count(x=>x.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || x.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)
+        }).SingleOrDefaultAsync(ct);
         return Json(new {
-            anh = gallery.Select(x => new { id = x.Id, ten = x.TenTepGoc,
+            anh = gallery.Select(x => new { id = x.Id, ten = x.TenTepGoc, width=x.ChieuRong, height=x.ChieuCao,
                 url = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null
-                    ? Url.Action("Xem", "HinhAnh", new { id = x.Id, nho = true, v = x.DuongDanAnhNho.GetHashCode() }) : null,
-                xemUrl = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null ? Url.Action("Xem", "HinhAnh", new { id = x.Id, v = x.DuongDanAnhNho.GetHashCode() }) : null,
-                gocUrl = PhotographerUi.ConHieuLuc(album) ? Url.Action("Goc", "HinhAnh", new { id = x.Id, v = x.DuongDanAnhNho?.GetHashCode() }) : null,
+                    ? Url.Action("Xem", "HinhAnh", new { id = x.Id, nho = true, v = PhotographerUi.PhotoRevision(x.DuongDanAnhNho) }) : null,
+                xemUrl = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null ? Url.Action("Xem", "HinhAnh", new { id = x.Id, v = PhotographerUi.PhotoRevision(x.DuongDanAnhNho) }) : null,
+                gocUrl = PhotographerUi.ConHieuLuc(album) ? Url.Action("Goc", "HinhAnh", new { id = x.Id, v = PhotographerUi.PhotoRevision(x.DuongDanAnhNho) }) : null,
                 chonBia = x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh,
                 gocSanSang = x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh,
                 trangThai = PhotographerUi.Ten(x.TrangThaiNhapAnh) }),
             thongBao = jobs.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x.NoiDungLoi))?.NoiDungLoi,
             trangThai = PhotographerUi.Ten(album.TrangThai), mau = PhotographerUi.Mau(album.TrangThai),
-            tongAnh = await photos.CountAsync(ct),
-            hoanThanh = await photos.CountAsync(x => x.TrangThaiNhanDien == TrangThaiXuLy.HoanThanh, ct),
-            loi = await photos.CountAsync(x => x.TrangThaiNhapAnh == TrangThaiXuLy.ThatBai || x.TrangThaiNhanDien == TrangThaiXuLy.ThatBai, ct),
+            nhapThanhCong = counts?.imported ?? 0,
+            nhapLoi = counts?.failed ?? 0,
+            nhapCho = counts?.pending ?? 0,
+            tongAnh = counts?.total ?? 0,
+            hoanThanh = counts?.faces ?? 0,
+            loi = counts?.errors ?? 0,
             dangXuLy = jobs.Any(x => x.TrangThai is TrangThaiCongViec.ChoXuLy or TrangThaiCongViec.DangChay),
             jobs = jobs.Select(x => new { id = x.Id, ten = PhotographerUi.Ten(x.LoaiCongViec), trangThai = PhotographerUi.Ten(x.TrangThai), tienDo = Math.Clamp(x.TienDo, 0, 100), loi=x.NoiDungLoi })
         });

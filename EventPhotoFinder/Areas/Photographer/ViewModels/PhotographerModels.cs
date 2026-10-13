@@ -105,6 +105,8 @@ public class GoiDichVuVM
 }
 public static class PhotographerUi
 {
+    public static string? PhotoRevision(string? path) => path == null ? null :
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path)))[..16];
     public static DateTime HomNay => DateTime.UtcNow.AddHours(7).Date;
     public static DateTime DauThangUtc => DateTime.SpecifyKind(new DateTime(HomNay.Year, HomNay.Month, 1).AddHours(-7), DateTimeKind.Utc);
     public static DateTime CuoiNgayUtc(DateTime date) => DateTime.SpecifyKind(date.Date.AddDays(1).AddHours(-7).AddTicks(-1), DateTimeKind.Utc);

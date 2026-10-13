@@ -4,6 +4,9 @@ public sealed class GoogleDriveOptions
     public string ApiKey { get; set; } = "";
     public int MaxFileMegabytes { get; set; } = 200;
     public int MaxPixels { get; set; } = 40_000_000;
+    public int ImageConcurrency { get; set; } = 1;
+    public int ImageQueueCapacity { get; set; } = 16;
+    public int ImportPageSize { get; set; } = 100;
 }
 public sealed record DriveImage(string Id, string Name, string MimeType, long Size, string? ResourceKey, string? Version, string? Checksum, DateTime? ModifiedTime, bool CanDownload, string? ThumbnailLink = null);
 public sealed record DrivePage(IReadOnlyList<DriveImage> Images, string? NextPageToken);

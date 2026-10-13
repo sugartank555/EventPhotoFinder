@@ -8,25 +8,30 @@ using SkiaSharp;
 
 namespace EventPhotoFinder.Services.GoogleDrive;
 
-public sealed class DisplayPhotoService(PrivatePhotoStorage storage, DriveOriginalService originals, IOptions<GoogleDriveOptions> options)
+public sealed class DisplayPhotoService(PrivatePhotoStorage storage, IOptions<GoogleDriveOptions> options, PhotoWorkLimiter? limiter = null)
 {
-    private static readonly SemaphoreSlim Rendering = new(2);
+
 
     // Display copies are disposable; never replace the source used by recognition/downloads.
     public async Task<string?> GetRelativeAsync(HinhAnh photo, bool thumbnail, CancellationToken ct)
     {
+        using var measurement = PhotoPipelineMetrics.Measure("display.resolve");
+        // Display variants are published together by the durable import worker.
+        if (photo.DuongDanAnhNho?.EndsWith("-grid-v4.jpg", StringComparison.Ordinal) == true ||
+            photo.DuongDanAnhNho?.EndsWith("-thumb-v2.jpg", StringComparison.Ordinal) == true)
+        {
+            if (thumbnail || photo.TrangThaiNhapAnh != TrangThaiXuLy.HoanThanh) return photo.DuongDanAnhNho;
+            if (photo.DuongDanAnhXemTruoc != null) return DrivePreviewStorage.DetailPath(photo.DuongDanAnhXemTruoc);
+        }
         var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{photo.DuongDanAnhNho}|{photo.DuongDanAnhXemTruoc}|{photo.PhienBanNguon}|{photo.MaKiemTraNguon}|{photo.NgaySuaNguon:O}|{photo.TrangThaiNhapAnh}")));
         var relative = $"albums/{photo.AlbumId}/display/{photo.Id}-{revision}-{(thumbnail ? "grid" : "detail")}-v1.jpg";
         if (await ExistsAsync(relative, ct)) return relative;
-        await Rendering.WaitAsync(ct);
-        try
+        using var work = await (limiter ?? PhotoWorkLimiter.Default).EnterAsync(relative, ct);
         {
             if (await ExistsAsync(relative, ct)) return relative;
-            var useOriginal = !thumbnail && photo.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh;
-            var source = useOriginal ? await originals.GetPathAsync(photo, ct) : await storage.GetLocalPathAsync(photo.DuongDanAnhNho, ct);
+            var source = await storage.GetLocalPathAsync(photo.DuongDanAnhNho, ct);
             if (source == null) return null;
-            try
             {
                 using var stream = File.OpenRead(source);
                 using var codec = SKCodec.Create(stream);
@@ -63,9 +68,9 @@ public sealed class DisplayPhotoService(PrivatePhotoStorage storage, DriveOrigin
                 await storage.WriteAsync(relative, encoded.ToArray(), ct);
                 return relative;
             }
-            finally { if (useOriginal) originals.ReleaseLocalPath(source); }
+
         }
-        finally { Rendering.Release(); }
+
     }
 
     private async Task<bool> ExistsAsync(string relative, CancellationToken ct)

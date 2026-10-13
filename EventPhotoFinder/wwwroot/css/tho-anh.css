@@ -84,3 +84,14 @@ body.viewer-open{overflow:hidden}
 @media(max-width:767px){.face-heading h1{font-size:19px}.face-heading .btn{font-size:11px}.face-status{gap:6px 12px}.face-search-bar{padding:10px}.face-search-row{flex-wrap:wrap;gap:10px}.face-upload{flex-basis:100%}.face-threshold{flex:1;width:auto}.face-search-row>.btn{flex:1}.face-search-footer{align-items:start}.face-gallery-heading h2 small{display:block;margin:4px 0 0}.face-results .selection-toolbar .btn{width:auto}.face-gallery-heading>a{font-size:11px}.face-scan-popover{width:min(280px,calc(100vw - 40px))}}
 
 .viewer-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}.viewer-actions form{margin:0}.viewer-actions .viewer-download{margin-left:0}.photo-viewer .viewer-action{font-size:12px;padding:10px 12px;border:1px solid #ffffff40;border-radius:6px}.viewer-action:disabled{opacity:.45;cursor:default}.viewer-action[aria-pressed="true"]{background:#ffffff24}@media(max-width:767px){.viewer-toolbar{gap:6px;align-items:flex-start}.viewer-actions{gap:5px;max-width:calc(100% - 90px)}.viewer-actions .viewer-download,.photo-viewer .viewer-action{font-size:10px;padding:7px 8px}.viewer-stage{top:110px}}
+/* Bounded pages and fixed geometry keep progressive imports from moving loaded tiles. */
+.album-gallery-panel .photo-grid{display:grid;columns:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.album-gallery-panel .photo-tile{aspect-ratio:4/3;margin:0;min-width:0}
+.album-gallery-panel .photo-tile img{width:100%;height:100%;object-fit:cover}
+.photo-loading{background:linear-gradient(110deg,#e9eee7 25%,#f5f7f3 45%,#e9eee7 65%);background-size:200% 100%;animation:photo-pulse 1.6s linear infinite}
+.photo-retry{position:absolute;inset:auto 10px 10px;z-index:5;border:1px solid #c4d2be;border-radius:8px;padding:10px;background:#fff;color:#283c30}
+.photo-error img{opacity:.2}
+@keyframes photo-pulse{to{background-position:-200% 0}}
+@media(max-width:1199px){.album-gallery-panel .photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:767px){.album-gallery-panel .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-retry{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.photo-loading{animation:none}}

@@ -28,8 +28,10 @@ public class HinhAnhController(UngDungDbContext db, PhotographerAlbumService alb
         string? relative;
         try { relative = await display.GetRelativeAsync(photo, nho, ct); }
         catch (DriveException ex) { return Problem(title: ex.Message, statusCode: 502); }
-        var url=await storage.GetRemoteUrlAsync(relative,null,ct);if(url!=null)return Redirect(url);
-        var path = await storage.GetLocalPathAsync(relative,ct);
+        var url=await storage.GetRemoteUrlAsync(relative,null,ct);
+        var path = url == null ? await storage.GetLocalPathAsync(relative,ct) : null;
+        if(!await Db.Albums.AsNoTracking().AnyAsync(x=>x.Id==photo.AlbumId && x.StudioId==StudioId && x.NgayHetHan>DateTime.UtcNow && x.TrangThai!=TrangThaiAlbum.DangXoa && x.TrangThai!=TrangThaiAlbum.HetHan,ct))return NotFound();
+        if(url!=null)return Redirect(url);
         if (path == null || !System.IO.File.Exists(path)) return NotFound();
         var mime = Path.GetExtension(path).ToLowerInvariant() switch { ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", _ => null };
         return mime == null ? NotFound() : PhysicalFile(path, mime);

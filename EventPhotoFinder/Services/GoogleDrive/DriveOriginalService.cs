@@ -5,9 +5,8 @@ using EventPhotoFinder.Services.Photographer;
 using SkiaSharp;
 namespace EventPhotoFinder.Services.GoogleDrive;
 
-public sealed class DriveOriginalService(IGoogleDriveClient drive, PrivatePhotoStorage storage)
+public sealed class DriveOriginalService(IGoogleDriveClient drive, PrivatePhotoStorage storage, PhotoWorkLimiter? limiter = null)
 {
-    private static readonly SemaphoreSlim Downloads = new(1);
     public async Task<string?> GetRemoteUrlAsync(HinhAnh photo,string? downloadName,CancellationToken ct)
     {
         if(!storage.RemoteEnabled)return null;
@@ -24,13 +23,13 @@ public sealed class DriveOriginalService(IGoogleDriveClient drive, PrivatePhotoS
     public void ReleaseLocalPath(string path)=>storage.EvictLocalPath(path);
     public async Task<string> GetPathAsync(HinhAnh photo, CancellationToken ct)
     {
-        var imported = await storage.GetLocalPathAsync(photo.DuongDanAnhXemTruoc,ct);
-        if (imported != null && (imported.EndsWith("-original.jpg", StringComparison.OrdinalIgnoreCase) || imported.EndsWith("-original.png", StringComparison.OrdinalIgnoreCase)) && File.Exists(imported)) return imported;
         var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{photo.MaTepDrive}|{photo.PhienBanNguon}|{photo.MaKiemTraNguon}|{photo.NgaySuaNguon:O}")));
         var prefix = $"albums/{photo.AlbumId}/originals/{photo.Id}-{revision}";
-        await Downloads.WaitAsync(ct);
-        try
+        using var work = await (limiter ?? PhotoWorkLimiter.Default).EnterAsync(prefix, ct);
         {
+        var imported = photo.DuongDanAnhXemTruoc?.EndsWith("-original.jpg", StringComparison.OrdinalIgnoreCase) == true || photo.DuongDanAnhXemTruoc?.EndsWith("-original.png", StringComparison.OrdinalIgnoreCase) == true
+            ? await storage.GetLocalPathAsync(photo.DuongDanAnhXemTruoc,ct) : null;
+        if (imported != null && (imported.EndsWith("-original.jpg", StringComparison.OrdinalIgnoreCase) || imported.EndsWith("-original.png", StringComparison.OrdinalIgnoreCase)) && File.Exists(imported)) return imported;
             foreach (var extension in new[] { ".jpg", ".png" })
             {
                 var cached = await storage.GetLocalPathAsync(prefix + extension,ct);
@@ -48,7 +47,6 @@ public sealed class DriveOriginalService(IGoogleDriveClient drive, PrivatePhotoS
             await storage.WriteAsync(prefix + (codec.EncodedFormat == SKEncodedImageFormat.Png ? ".png" : ".jpg"),bytes,ct);
             return path;
         }
-        finally { Downloads.Release(); }
     }
 }
 

@@ -39,6 +39,7 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
     }
     public async Task CheckFolderAsync(string id, string? resourceKey, CancellationToken ct)
     {
+        using var measurement = PhotoPipelineMetrics.Measure("drive.folder");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(60)); ct = timeout.Token;
         using var request = Request($"files/{Uri.EscapeDataString(id)}?fields=id,mimeType,trashed", id, resourceKey);
         using var response = await SendAsync(request, ct);
@@ -47,9 +48,10 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
     }
     public async Task<DrivePage> ListAsync(string id, string? resourceKey, string? pageToken, CancellationToken ct)
     {
+        using var measurement = PhotoPipelineMetrics.Measure("drive.list");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(60)); ct = timeout.Token;
         var query = Uri.EscapeDataString($"'{id}' in parents and trashed = false and (mimeType = 'image/jpeg' or mimeType = 'image/png')");
-        var path = $"files?q={query}&pageSize=100&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,size,resourceKey,version,md5Checksum,modifiedTime,thumbnailLink,capabilities(canDownload))";
+        var path = $"files?q={query}&pageSize={Math.Clamp(options.Value.ImportPageSize, 8, 100)}&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,size,resourceKey,version,md5Checksum,modifiedTime,thumbnailLink,capabilities(canDownload))";
         if (pageToken != null) path += "&pageToken=" + Uri.EscapeDataString(pageToken);
         using var request = Request(path, id, resourceKey);
         using var response = await SendAsync(request, ct);
@@ -66,6 +68,7 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
     // Drive thumbnail URLs expire. Consume them on the server; never persist or expose them.
     public async Task<byte[]?> DownloadThumbnailAsync(DriveImage file, CancellationToken ct)
     {
+        using var measurement = PhotoPipelineMetrics.Measure("drive.thumbnail");
         if (!file.CanDownload || !Uri.TryCreate(file.ThumbnailLink, UriKind.Absolute, out var url) ||
             url.Scheme != "https" || !url.IsDefaultPort || url.UserInfo.Length != 0 ||
             !(url.Host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase) || url.Host.Equals("googleusercontent.com", StringComparison.OrdinalIgnoreCase))) return null;
@@ -84,6 +87,7 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
                 if (memory.Length + count > 2 * 1024 * 1024) return null;
                 await memory.WriteAsync(buffer.AsMemory(0,count), timeout.Token);
             }
+            PhotoPipelineMetrics.RecordBytes("drive.thumbnail", memory.Length);
             return memory.ToArray();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
@@ -92,6 +96,7 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
     }
     public async Task<byte[]> DownloadAsync(DriveImage file, CancellationToken ct)
     {
+        using var measurement = PhotoPipelineMetrics.Measure("drive.original");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(180)); ct = timeout.Token;
         var limit = Math.Clamp(options.Value.MaxFileMegabytes, 1, 200) * 1024L * 1024;
         if (!file.CanDownload) throw new DriveException("DRIVE_DOWNLOAD_DISABLED", "Chủ sở hữu đã tắt quyền tải ảnh.");
@@ -114,7 +119,13 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
         using var memory = new MemoryStream(); var buffer = new byte[65536]; int read;
         while ((read = await stream.ReadAsync(buffer, ct)) > 0)
         { if (memory.Length + read > limit) throw new DriveException("IMAGE_TOO_LARGE", "Ảnh vượt dung lượng cho phép."); await memory.WriteAsync(buffer.AsMemory(0,read), ct); }
-        return memory.ToArray();
+        PhotoPipelineMetrics.RecordBytes("drive.original", memory.Length);
+        var bytes = memory.ToArray();
+        // A file can change between listing metadata and downloading alt=media.
+        if (file.Checksum != null && Regex.IsMatch(file.Checksum,"^[a-fA-F0-9]{32}$") &&
+            !Convert.ToHexString(System.Security.Cryptography.MD5.HashData(bytes)).Equals(file.Checksum,StringComparison.OrdinalIgnoreCase))
+            throw new DriveException("DRIVE_SOURCE_CHANGED", "Ảnh đã thay đổi trong lúc nhập. Hệ thống sẽ đọc lại nguồn và thử lại.", true);
+        return bytes;
     }
     private async Task<HttpResponseMessage> DownloadPublicAsync(DriveImage file, CancellationToken ct)
     {

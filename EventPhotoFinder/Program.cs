@@ -37,8 +37,9 @@ builder.Services.Configure<R2Options>(builder.Configuration.GetSection("R2"));
 builder.Services.AddSingleton<IRemotePhotoStore,R2PhotoStore>();
 builder.Services.AddSingleton<PrivatePhotoStorage>();
 builder.Services.Configure<GoogleDriveOptions>(builder.Configuration.GetSection("GoogleDrive"));
-builder.Services.AddHttpClient<IGoogleDriveClient, GoogleDriveClient>(http => http.Timeout = TimeSpan.FromSeconds(45))
+builder.Services.AddHttpClient<IGoogleDriveClient, GoogleDriveClient>(http => http.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<PhotoWorkLimiter>();
 builder.Services.AddSingleton<DrivePreviewStorage>();
 builder.Services.AddScoped<DriveImportService>();
 builder.Services.AddScoped<DriveOriginalService>();

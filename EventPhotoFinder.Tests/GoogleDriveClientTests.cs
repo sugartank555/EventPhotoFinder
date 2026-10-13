@@ -6,6 +6,21 @@ using Xunit;
 namespace EventPhotoFinder.Tests;
 public class GoogleDriveClientTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DownloadChecksSourceChecksumBeforePublishingVersion(bool matching)
+    {
+        var bytes=new byte[]{1,2,3,4};
+        var client=new GoogleDriveClient(new HttpClient(new Handler(_=>{
+            var content=new ByteArrayContent(bytes);content.Headers.ContentType=new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            return new HttpResponseMessage(HttpStatusCode.OK){Content=content};
+        })),Microsoft.Extensions.Options.Options.Create(new GoogleDriveOptions{ApiKey="test-secret"}));
+        var checksum=matching?Convert.ToHexString(System.Security.Cryptography.MD5.HashData(bytes)):new string('0',32);
+        var file=new DriveImage("id","photo.jpg","image/jpeg",4,null,"v1",checksum,null,true);
+        if(matching)Assert.Equal(bytes,await client.DownloadAsync(file,default));
+        else{var error=await Assert.ThrowsAsync<DriveException>(()=>client.DownloadAsync(file,default));Assert.Equal("DRIVE_SOURCE_CHANGED",error.Code);Assert.True(error.Transient);}
+    }
     [Fact]
     public async Task ApiAccessFailureFallsBackToPublicOriginalWithoutForwardingApiKey()
     {

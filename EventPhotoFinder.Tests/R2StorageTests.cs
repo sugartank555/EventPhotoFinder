@@ -9,6 +9,17 @@ using Xunit;
 namespace EventPhotoFinder.Tests;
 public sealed class R2StorageTests
 {
+    [Fact] public async Task ConcurrentReadersDownloadOneRemoteObject()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"epf-r2-test-"+Guid.NewGuid().ToString("N"));
+        var remote=new FakeRemote();var storage=new PrivatePhotoStorage(new TestEnvironment{ContentRootPath=root},Microsoft.Extensions.Options.Options.Create(new PhotographerOptions()),NullLogger<PrivatePhotoStorage>.Instance,remote);
+        try {
+            var key="albums/7/originals/shared.png"; var bytes=new byte[]{1,2,3}; remote.Objects[key]=bytes;
+            var paths=await Task.WhenAll(Enumerable.Range(0,16).Select(_=>storage.GetLocalPathAsync(key,default)));
+            Assert.Equal(1,remote.Downloads); Assert.All(paths,p=>Assert.Equal(paths[0],p)); Assert.Equal(bytes,await File.ReadAllBytesAsync(paths[0]!));
+        }
+        finally{if(Directory.Exists(root))Directory.Delete(root,true);}
+    }
     [Fact] public async Task RemoteWriteRestoresCacheWithoutChangingBytesAndDeletesBothCopies()
     {
         var root=Path.Combine(Path.GetTempPath(),"epf-r2-test-"+Guid.NewGuid().ToString("N"));
@@ -46,9 +57,9 @@ public sealed class R2StorageTests
     }
     private sealed class FakeRemote:IRemotePhotoStore
     {
-        public bool Enabled=>true;public bool Fail;public Dictionary<string,byte[]> Objects=new();
+        public bool Enabled=>true;public bool Fail;public int Downloads;public Dictionary<string,byte[]> Objects=new();
         public async Task UploadAsync(string key,string path,CancellationToken ct){if(Fail)throw new IOException("Test failure");Objects[key]=await File.ReadAllBytesAsync(path,ct);}
-        public async Task<bool> DownloadAsync(string key,string path,CancellationToken ct){if(!Objects.TryGetValue(key,out var bytes))return false;Directory.CreateDirectory(Path.GetDirectoryName(path)!);await File.WriteAllBytesAsync(path,bytes,ct);return true;}
+        public async Task<bool> DownloadAsync(string key,string path,CancellationToken ct){Downloads++;await Task.Delay(20,ct);if(!Objects.TryGetValue(key,out var bytes))return false;Directory.CreateDirectory(Path.GetDirectoryName(path)!);await File.WriteAllBytesAsync(path,bytes,ct);return true;}
         public Task<string?> GetUrlAsync(string key,string? name,CancellationToken ct)=>Task.FromResult(Objects.ContainsKey(key)?"https://r2.example/private":null);
         public Task DeleteAsync(string key,CancellationToken ct){Objects.Remove(key);return Task.CompletedTask;}
     }

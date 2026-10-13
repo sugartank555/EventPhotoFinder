@@ -216,7 +216,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task FullImagePreservesOriginalBytesAndGridIsSharper(bool png)
+    public async Task FullImagePreservesOriginalBytesAndGridFitsDisplay(bool png)
     {
         using var scope = _server.Services.CreateScope();
         var privateStorage = scope.ServiceProvider.GetRequiredService<PrivatePhotoStorage>();
@@ -228,8 +228,8 @@ public sealed partial class PhotographerTests : IAsyncLifetime
         Assert.EndsWith(png ? "-original.png" : "-original.jpg", saved.Preview);
         Assert.Equal(original, await File.ReadAllBytesAsync(privateStorage.Resolve(saved.Preview)!));
         using var thumbnail = SKBitmap.Decode(privateStorage.Resolve(saved.Thumbnail)!);
-        Assert.Equal(2400, thumbnail.Width);
-        Assert.Equal(1600, thumbnail.Height);
+        Assert.Equal(960, thumbnail.Width);
+        Assert.Equal(640, thumbnail.Height);
     }
     [Fact]
     public async Task ThumbnailIsVisibleBeforeOriginalDownloadCompletes()
@@ -283,7 +283,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
         db.CongViecNens.Add(new CongViecNen { AlbumId = _albumA, LoaiCongViec = LoaiCongViec.DongBoDrive }); await db.SaveChangesAsync();
         Assert.True(await importer.ProcessNextAsync(default));
         Assert.Equal(1, fake.Downloads);
-        Assert.EndsWith("-grid-v3.jpg", (await db.HinhAnhs.AsNoTracking().SingleAsync(x => x.MaTepDrive == "real-file")).DuongDanAnhNho);
+        Assert.EndsWith("-grid-v4.jpg", (await db.HinhAnhs.AsNoTracking().SingleAsync(x => x.MaTepDrive == "real-file")).DuongDanAnhNho);
     }
     [Fact]
     public async Task DriveImportReportsMissingConfigurationAndDoesNotRetryForever()

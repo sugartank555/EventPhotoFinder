@@ -3,14 +3,38 @@
     if (!gallery || gallery.dataset.pending !== 'true') return;
     const feedback = gallery.querySelector('[data-shared-progress-message]');
     let failures = 0;
+    let photoState = '';
     async function poll() {
         if (document.hidden) { setTimeout(poll, 2500); return; }
         try {
-            const response = await fetch(gallery.dataset.sharedProgressUrl, { credentials: 'same-origin', cache: 'no-store' });
+            const response = await fetch(gallery.dataset.sharedProgressUrl, { credentials: 'same-origin', cache: 'no-store', signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(15000) : undefined });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('unavailable');
             const state = await response.json();
             const changed = state.total !== Number(gallery.dataset.total) || state.completed !== Number(gallery.dataset.completed);
-            if (changed) {
+            if (state.anh && window.EventPhotoGallery) {
+                const signature = JSON.stringify(state.anh);
+                if (signature !== photoState) { window.EventPhotoGallery.update(gallery, state.anh, true); photoState = signature; }
+                gallery.dataset.total = String(state.total); gallery.dataset.completed = String(state.completed);
+                feedback.hidden = !state.pending;
+                feedback.textContent = `Đã có ${state.total} ảnh · ${state.completed} bản gốc sẵn sàng${state.pending ? ' · Đang nhập tiếp…' : ''}`;
+                const count = document.querySelector('.shared-count b'); if (count) count.textContent = state.total;
+                if (state.pages > 1) {
+                    let nav = gallery.querySelector('.shared-pagination');
+                    if (!nav) { nav = document.createElement('nav'); nav.className = 'shared-pagination'; nav.setAttribute('aria-label', 'Chuyển trang ảnh'); gallery.append(nav); }
+                    const source = new URL(gallery.dataset.sharedProgressUrl, location.href);
+                    const page = Number(source.searchParams.get('page') || 1);
+                    const navSignature = `${page}:${state.pages}`;
+                    if (nav.dataset.signature !== navSignature) {
+                    nav.dataset.signature = navSignature; nav.replaceChildren();
+                    for (const next of [page - 1, page + 1]) if (next >= 1 && next <= state.pages) {
+                        const link = document.createElement('a'); const url = new URL(source.href);
+                        url.pathname = url.pathname.replace(/\/tien-do$/, ''); url.searchParams.set('page', next);
+                        link.href = url.href; link.textContent = next < page ? '← Trang trước' : 'Trang sau →'; nav.append(link);
+                    }
+                    const label = document.createElement('span'); label.textContent = `Trang ${page} / ${state.pages}`; nav.append(label);
+                    }
+                }
+            } else if (changed) {
                 // Keep in-flight images, selected photos and selfies intact. A full
                 // reload can repeatedly cancel slow image downloads during imports.
                 feedback.hidden = false;

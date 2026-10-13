@@ -20,7 +20,7 @@
         </form>
     }
     @if(Model.Error!=null){<div class="shared-error" role="alert">@Model.Error</div>}
-    <section class="album-gallery-panel shared-gallery" aria-label="Ảnh trong album" data-shared-progress-url="@Url.Action("Progress",new{token=Model.Token,filtered=Model.Filtered})" data-total="@Model.Total" data-completed="@Model.Completed" data-pending="@Model.Pending.ToString().ToLowerInvariant()"><p data-shared-progress-message class="small muted" role="status" hidden="@(!Model.Pending)">Đang tải ảnh từ Drive. Trang sẽ thông báo khi có ảnh mới sẵn sàng.</p>
+    <section class="album-gallery-panel shared-gallery" aria-label="Ảnh trong album" data-shared-progress-url="@Url.Action("Progress",new{token=Model.Token,filtered=Model.Filtered,page=Model.Page})" data-total="@Model.Total" data-completed="@Model.Completed" data-pending="@Model.Pending.ToString().ToLowerInvariant()"><p data-shared-progress-message class="small muted" role="status" hidden="@(!Model.Pending)">Đang tải ảnh từ Drive. Ảnh mới sẽ tự xuất hiện tại đây.</p>
         <div class="shared-gallery-nav">
             @if(album.ChoPhepXemTatCaAnh){
                 <nav class="shared-gallery-tabs" aria-label="Chế độ xem ảnh">
@@ -31,14 +31,14 @@
             }else{<h2>@(Model.Filtered ? "Ảnh có khuôn mặt của bạn" : "Ảnh của bạn")</h2>}
             @if(Model.Filtered){<a class="shared-clear-filter" asp-action="Index" asp-route-token="@Model.Token" asp-route-all="true">× Bỏ lọc</a>}
         </div>
-        @if(Model.Photos.Count==0){
-            <div class="shared-empty"><span aria-hidden="true">▧</span><h3>@(Model.Filtered?"Chưa tìm thấy ảnh tương đồng":album.ChoPhepXemTatCaAnh?"Ảnh đang được chuẩn bị":"Tìm ảnh của bạn bằng khuôn mặt")</h3><p>@(Model.Filtered?"Thử ảnh đủ sáng, nhìn rõ mặt và giữ đủ trán, mắt, mũi, cằm.":album.ChoPhepXemTatCaAnh?"Ảnh sẽ xuất hiện sau khi studio nhập xong. Bạn có thể tải lại trang sau.":Model.FaceReady?"Tải ảnh khuôn mặt ở phía trên để xem những ảnh có bạn.":"Studio đang chuẩn bị chức năng tìm ảnh. Vui lòng quay lại sau.")</p></div>
-        }else{
             @if(album.ChoPhepTaiAnh){<form id="download-selected" asp-action="Download" asp-route-token="@Model.Token" method="post" class="selection-toolbar"><label><input type="checkbox" data-select-matches> Chọn tất cả</label><span data-selected-count>0 ảnh đã chọn</span><button class="btn btn-primary" data-download-selected disabled>↓ Tải ảnh đã chọn (ZIP)</button><small>Tối đa 25 ảnh / 500 MB</small></form>}
+        @if(Model.Photos.Count==0){
+            <div class="shared-empty"><span aria-hidden="true">▧</span><h3>@(Model.Filtered?"Chưa tìm thấy ảnh tương đồng":album.ChoPhepXemTatCaAnh?"Ảnh đang được chuẩn bị":"Tìm ảnh của bạn bằng khuôn mặt")</h3><p>@(Model.Filtered?"Thử ảnh đủ sáng, nhìn rõ mặt và giữ đủ trán, mắt, mũi, cằm.":album.ChoPhepXemTatCaAnh?"Ảnh mới sẽ tự xuất hiện trong khi studio đang nhập album.":Model.FaceReady?"Tải ảnh khuôn mặt ở phía trên để xem những ảnh có bạn.":"Studio đang chuẩn bị chức năng tìm ảnh. Vui lòng quay lại sau.")</p></div>
+        }else{
             <div class="photo-grid">@foreach(var photo in Model.Photos){
-                <div class="photo-tile match-tile">
-                    <img src="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,nho=true})" alt="@photo.TenTepGoc" loading="lazy" decoding="async">
-                    <a class="photo-open" data-lightbox data-original-ready="@(photo.TrangThaiNhapAnh==EventPhotoFinder.Models.Enums.TrangThaiXuLy.HoanThanh ? "true" : "false")" data-photo-name="@photo.TenTepGoc" href="@Url.Action("Photo",new{token=Model.Token,id=photo.Id})" aria-label="Xem ảnh @photo.TenTepGoc"></a>
+                <div class="photo-tile match-tile" data-photo-id="@photo.Id">
+                    <img src="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,nho=true,v=EventPhotoFinder.Areas.Photographer.ViewModels.PhotographerUi.PhotoRevision(photo.DuongDanAnhNho)})" alt="@photo.TenTepGoc" loading="@(Model.Photos.IndexOf(photo)<8 ? "eager" : "lazy")" fetchpriority="@(Model.Photos.IndexOf(photo)<4 ? "high" : "auto")" decoding="async">
+                    <a class="photo-open" data-lightbox data-original-ready="@(photo.TrangThaiNhapAnh==EventPhotoFinder.Models.Enums.TrangThaiXuLy.HoanThanh ? "true" : "false")" data-photo-id="@photo.Id" data-original-url="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,taiVe=true})" data-photo-name="@photo.TenTepGoc" href="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,v=EventPhotoFinder.Areas.Photographer.ViewModels.PhotographerUi.PhotoRevision(photo.DuongDanAnhNho)})" aria-label="Xem ảnh @photo.TenTepGoc"></a>
                     @if(album.ChoPhepTaiAnh && photo.TrangThaiNhapAnh==EventPhotoFinder.Models.Enums.TrangThaiXuLy.HoanThanh){<label class="match-select"><input type="checkbox" name="hinhAnhIds" value="@photo.Id" form="download-selected" data-match-select data-size="@photo.KichThuocTep" aria-label="Chọn @photo.TenTepGoc"></label><a class="match-download" href="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,taiVe=true})">↓ Tải gốc</a>}
                     <strong>@photo.TenTepGoc</strong>
                 </div>
@@ -49,5 +49,5 @@
 }
 </main><footer class="shared-footer"><span>Chia sẻ khoảnh khắc · CD</span>@if(album!=null){<span>Album lưu đến @album.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy")</span>}</footer>
 <dialog id="photo-viewer" class="photo-viewer" aria-label="Xem ảnh trong album"><div class="viewer-toolbar"><span id="viewer-counter"></span><a id="viewer-download" data-download-allowed="@((album?.ChoPhepTaiAnh==true).ToString().ToLowerInvariant())" class="viewer-download" href="#" hidden="@(album?.ChoPhepTaiAnh!=true)">↓ Tải ảnh gốc</a><button type="button" id="viewer-close" aria-label="Đóng trình xem ảnh">×</button></div><button type="button" id="viewer-prev" class="viewer-arrow previous" aria-label="Ảnh trước">‹</button><div id="viewer-stage" class="viewer-stage"></div><p id="viewer-loading" class="viewer-loading" role="status">Đang tải ảnh…</p><button type="button" id="viewer-next" class="viewer-arrow next" aria-label="Ảnh tiếp theo">›</button><div class="viewer-footer"><span id="viewer-name"></span><span>← → Chuyển ảnh · Esc Đóng</span></div></dialog>
-<script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
+<script src="~/js/photo-gallery.js" asp-append-version="true"></script><script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
 </body></html>
