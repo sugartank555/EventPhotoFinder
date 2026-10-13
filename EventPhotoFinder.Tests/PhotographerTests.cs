@@ -243,7 +243,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             Assert.Equal(TrangThaiXuLy.ChoXuLy, photo.TrangThaiNhapAnh);
             Assert.NotNull(photo.DuongDanAnhNho);
             Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/Photographer/HinhAnh/Xem/{photo.Id}?nho=true")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/Photographer/HinhAnh/Xem/{photo.Id}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/Photographer/HinhAnh/Xem/{photo.Id}")).StatusCode);
             var progress = await _client.GetStringAsync($"/Photographer/Album/TienDo/{_albumA}");
             using var json = System.Text.Json.JsonDocument.Parse(progress);
             var url = json.RootElement.GetProperty("anh").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == photo.Id).GetProperty("url").GetString();

@@ -71,6 +71,7 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
                 xemUrl = PhotographerUi.ConHieuLuc(album) && x.DuongDanAnhNho != null ? Url.Action("Xem", "HinhAnh", new { id = x.Id, v = x.DuongDanAnhNho.GetHashCode() }) : null,
                 gocUrl = PhotographerUi.ConHieuLuc(album) ? Url.Action("Goc", "HinhAnh", new { id = x.Id, v = x.DuongDanAnhNho?.GetHashCode() }) : null,
                 chonBia = x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh,
+                gocSanSang = x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh,
                 trangThai = PhotographerUi.Ten(x.TrangThaiNhapAnh) }),
             thongBao = jobs.FirstOrDefault(x=>!string.IsNullOrWhiteSpace(x.NoiDungLoi))?.NoiDungLoi,
             trangThai = PhotographerUi.Ten(album.TrangThai), mau = PhotographerUi.Mau(album.TrangThai),

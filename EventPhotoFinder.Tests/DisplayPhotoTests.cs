@@ -13,6 +13,42 @@ namespace EventPhotoFinder.Tests;
 
 public sealed partial class PhotographerTests
 {
+    [Theory]
+    [InlineData(TrangThaiXuLy.ChoXuLy)]
+    [InlineData(TrangThaiXuLy.ThatBai)]
+    public async Task DetailUsesAvailableThumbnailWhenOriginalHasNotImported(TrangThaiXuLy status)
+    {
+        using var scope = _server.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<UngDungDbContext>();
+        var storage = scope.ServiceProvider.GetRequiredService<PrivatePhotoStorage>();
+        var photo = await db.HinhAnhs.SingleAsync(x => x.Id == _photoA);
+        photo.TrangThaiNhapAnh = status;
+        photo.DuongDanAnhNho = $"albums/{_albumA}/pending-thumb.jpg";
+        photo.DuongDanAnhXemTruoc = null;
+        using var bitmap = new SKBitmap(60, 40);
+        using (var canvas = new SKCanvas(bitmap)) canvas.Clear(SKColors.Green);
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
+        await storage.WriteAsync(photo.DuongDanAnhNho, encoded.ToArray(), default);
+        await db.SaveChangesAsync();
+
+        var detail = await _client.GetAsync($"/Photographer/HinhAnh/Xem/{_photoA}");
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        Assert.Equal("image/jpeg", detail.Content.Headers.ContentType!.MediaType);
+        using var shown = SKBitmap.Decode(await detail.Content.ReadAsByteArrayAsync());
+        Assert.Equal(60, shown.Width);
+        Assert.Equal(0, _server.Services.GetRequiredService<FakeDrive>().Downloads);
+        using var json = System.Text.Json.JsonDocument.Parse(await _client.GetStringAsync($"/Photographer/Album/TienDo/{_albumA}"));
+        var item = json.RootElement.GetProperty("anh").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == _photoA);
+        Assert.False(item.GetProperty("gocSanSang").GetBoolean());
+        Assert.False(item.GetProperty("chonBia").GetBoolean());
+        Assert.Contains("data-original-ready=\"false\"", await _client.GetStringAsync($"/Photographer/Album/ChiTiet/{_albumA}"));
+
+        var album = await db.Albums.SingleAsync(x => x.Id == _albumA);
+        album.NgayHetHan = DateTime.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/Photographer/HinhAnh/Xem/{_photoA}")).StatusCode);
+    }
+
     [Fact]
     public async Task DisplayCopiesAreSmallerCachedAndLeaveOriginalIntact()
     {

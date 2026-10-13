@@ -24,7 +24,7 @@ public class HinhAnhController(UngDungDbContext db, PhotographerAlbumService alb
     [HttpGet] public async Task<IActionResult> Xem(int id, bool nho = false, CancellationToken ct = default)
     {
         var photo = await Db.HinhAnhs.AsNoTracking().Include(x => x.Album).SingleOrDefaultAsync(x => x.Id == id && x.Album.StudioId == StudioId, ct);
-        if (photo == null || !PhotographerUi.ConHieuLuc(photo.Album) || (!nho && photo.TrangThaiNhapAnh != TrangThaiXuLy.HoanThanh)) return NotFound();
+        if (photo == null || !PhotographerUi.ConHieuLuc(photo.Album)) return NotFound();
         string? relative;
         try { relative = await display.GetRelativeAsync(photo, nho, ct); }
         catch (DriveException ex) { return Problem(title: ex.Message, statusCode: 502); }

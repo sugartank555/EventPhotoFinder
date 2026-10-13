@@ -74,13 +74,17 @@
         if (!viewerPhotos.length) return;
         viewerIndex = (index + viewerPhotos.length) % viewerPhotos.length;
         const photo = viewerPhotos[viewerIndex], generation = ++viewerGeneration;
+        const originalReady = photo.dataset.originalReady !== 'false';
+        original = original && originalReady;
         const originalUrl = photo.dataset.originalUrl || photo.href;
         const download = new URL(originalUrl, location.href); download.searchParams.set('taiVe', 'true'); document.getElementById('viewer-download').href = download.href;
         const stage = document.getElementById('viewer-stage');
         const loading = document.getElementById('viewer-loading');
         loading.hidden = false; loading.textContent = original ? 'Đang tải ảnh gốc…' : 'Đang tải ảnh xem trước…';
         const originalButton = document.getElementById('viewer-original');
-        originalButton.textContent = original ? 'Xem ảnh nhẹ' : 'Xem ảnh gốc';
+        originalButton.disabled = !originalReady;
+        originalButton.textContent = !originalReady ? 'Ảnh gốc chưa sẵn sàng' : original ? 'Xem ảnh nhẹ' : 'Xem ảnh gốc';
+        document.getElementById('viewer-download').hidden = !originalReady;
         originalButton.setAttribute('aria-pressed', String(original));
         const coverId = document.getElementById('viewer-cover-id');
         if (coverId) {
@@ -222,7 +226,7 @@
                     let opener = tile.querySelector('.photo-open');
                     if (photo.xemUrl) {
                         if (!opener) { opener = document.createElement('a'); opener.className = 'photo-open'; opener.dataset.lightbox = ''; tile.append(opener); }
-                        opener.href = photo.xemUrl; opener.dataset.originalUrl = photo.gocUrl || photo.xemUrl; opener.dataset.coverAllowed = String(photo.chonBia); opener.dataset.photoName = photo.ten; opener.dataset.photoId = String(photo.id); opener.setAttribute('aria-label', 'Xem ảnh ' + photo.ten);
+                        opener.href = photo.xemUrl; opener.dataset.originalUrl = photo.gocUrl || photo.xemUrl; opener.dataset.coverAllowed = String(photo.chonBia); opener.dataset.originalReady = String(photo.gocSanSang); opener.dataset.photoName = photo.ten; opener.dataset.photoId = String(photo.id); opener.setAttribute('aria-label', 'Xem ảnh ' + photo.ten);
                     } else { opener?.remove(); }
                     tile.querySelector('strong').textContent = photo.ten; tile.querySelector('strong').title = photo.ten;
                     tile.querySelector('.badge').textContent = photo.trangThai;
@@ -237,10 +241,12 @@
                     const changed = new URL(updated.xemUrl, location.href).href !== opened.href;
                     opened.href = updated.xemUrl;
                     opened.dataset.originalUrl = updated.gocUrl || updated.xemUrl;
+                    const wasOriginalReady = !document.getElementById('viewer-original').disabled;
                     opened.dataset.coverAllowed = String(updated.chonBia);
+                    opened.dataset.originalReady = String(updated.gocSanSang);
                     const cover = document.getElementById('viewer-cover');
                     if (cover) cover.disabled = !updated.chonBia;
-                    if (changed) showPhoto(viewerIndex, document.getElementById('viewer-original').getAttribute('aria-pressed') === 'true');
+                    if (changed || wasOriginalReady !== updated.gocSanSang) showPhoto(viewerIndex, document.getElementById('viewer-original').getAttribute('aria-pressed') === 'true');
                 }
             }
             failures = 0;
