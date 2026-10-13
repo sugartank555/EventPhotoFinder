@@ -62,14 +62,15 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
                 if(score>=threshold && (!scores.TryGetValue(candidate.HinhAnhId,out var old)||score>old))scores[candidate.HinhAnhId]=score;
             }
             var fresh=await access.FindAsync(token,ct);if(fresh==null || SharedAlbumAccess.Revision(fresh)!=grant.Revision)return Unavailable();
-            grant=access.Create(fresh,scores.OrderByDescending(s=>s.Value).Take(100).Select(s=>s.Key).ToArray(),true);
+            if(fresh.NgayCapNhat!=album.NgayCapNhat)throw new FaceException("Album đã thay đổi trong lúc lọc. Vui lòng thử lại.");
+            grant=access.Create(fresh,scores.OrderByDescending(s=>s.Value).ThenBy(s=>s.Key).Select(s=>s.Key).ToArray(),true);
             access.Write(HttpContext,fresh,token,grant);return RedirectToAction(nameof(Index),new{token,filtered=true});
         }catch(FaceException ex){error=ex.Message;}
         return View("Index",await BuildAsync(album,token,grant,1,error,ct));
     }
     private async Task<SharedAlbumVM> BuildAsync(Album album,string token,AlbumAccess? grant,int page,string? error,CancellationToken ct,bool includeFaceReady=true)
     {
-        var model=new SharedAlbumVM{Album=album,Token=token,Locked=grant==null,Filtered=grant?.Filtered==true,Error=error};
+        var model=new SharedAlbumVM{Album=album,Token=token,Locked=grant==null,Filtered=grant?.Filtered==true,Error=error ?? (grant?.ResultsExpired==true ? "Kết quả lọc đã hết hạn hoặc album đã thay đổi. Vui lòng chọn ảnh khuôn mặt và lọc lại." : null)};
         if(grant==null)return model;
         model.FaceReady=includeFaceReady && engine.Ready && (await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat==true;
         var query=db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)));
@@ -77,7 +78,14 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
         var stats=await query.GroupBy(p=>p.AlbumId).Select(g=>new{total=g.Count(),completed=g.Count(p=>p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh)}).SingleOrDefaultAsync(ct);
         model.Total=stats?.total??0;model.Completed=stats?.completed??0;model.Page=Math.Clamp(page,1,model.Pages);
         model.Pending=await db.CongViecNens.AnyAsync(j=>j.AlbumId==album.Id && (j.LoaiCongViec==LoaiCongViec.NhapAnhTuDrive || j.LoaiCongViec==LoaiCongViec.DongBoDrive) && (j.TrangThai==TrangThaiCongViec.ChoXuLy || j.TrangThai==TrangThaiCongViec.DangChay),ct);
-        model.Photos=await query.OrderBy(p=>p.Id).Skip((model.Page-1)*48).Take(48).ToListAsync(ct);return model;
+        if(grant.Filtered) {
+            // IDs are in match-score order. Fetch only entities for the requested page.
+            var valid=(await query.Select(p=>p.Id).ToListAsync(ct)).ToHashSet();
+            var selected=grant.PhotoIds.Where(valid.Contains).Skip((model.Page-1)*48).Take(48).ToArray();
+            var photos=await query.Where(p=>selected.Contains(p.Id)).ToDictionaryAsync(p=>p.Id,ct);
+            model.Photos=selected.Where(photos.ContainsKey).Select(id=>photos[id]).ToList();
+        } else model.Photos=await query.OrderBy(p=>p.Id).Skip((model.Page-1)*48).Take(48).ToListAsync(ct);
+        return model;
     }
     [HttpGet("tien-do")]
     public async Task<IActionResult> Progress(string token,bool filtered=false,int page=1,CancellationToken ct=default)
@@ -107,7 +115,7 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
             url=taiVe?await originals.GetRemoteUrlAsync(photo,photo.TenTepGoc,ct):await storage.GetRemoteUrlAsync(relative,null,ct);
             path=url!=null?null:taiVe?await originals.GetPathAsync(photo,ct):await storage.GetLocalPathAsync(relative,ct);
         }catch(DriveException){return StatusCode(502,"Chưa tải được ảnh. Vui lòng thử lại.");}
-        var fresh=await access.FindAsync(token,ct);if(fresh==null || SharedAlbumAccess.Revision(fresh)!=grant.Revision)return NotFound();
+        var fresh=await access.FindAsync(token,ct);if(fresh==null || SharedAlbumAccess.Revision(fresh)!=grant.Revision || grant.SourceUpdated!=null && fresh.NgayCapNhat!=grant.SourceUpdated)return NotFound();
         if(url!=null)return Redirect(url);
         if(path==null || !System.IO.File.Exists(path))return NotFound();
         var mime=Path.GetExtension(path).ToLowerInvariant() switch{".png"=>"image/png",".webp"=>"image/webp",_=>"image/jpeg"};
@@ -122,6 +130,6 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
         if(ids.Any(id=>!SharedAlbumAccess.CanView(album,grant,id)))return NotFound();
         var photos=await db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && ids.Contains(p.Id) && p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh).ToListAsync(ct);
         if(photos.Count!=ids.Length)return NotFound();if(photos.Sum(p=>p.KichThuocTep)>500L*1024*1024)return BadRequest("Tổng dung lượng vượt 500 MB. Hãy chọn ít ảnh hơn.");
-        return new SelectedPhotoZipResult(photos,album.Id,album.StudioId,db,originals,async()=>{var current=await access.FindAsync(token,ct);return current!=null && grant.Expires>DateTime.UtcNow && current.ChoPhepTaiAnh && SharedAlbumAccess.Revision(current)==grant.Revision;});
+        return new SelectedPhotoZipResult(photos,album.Id,album.StudioId,db,originals,async()=>{var current=await access.FindAsync(token,ct);return current!=null && grant.Expires>DateTime.UtcNow && current.ChoPhepTaiAnh && SharedAlbumAccess.Revision(current)==grant.Revision && (grant.SourceUpdated==null || current.NgayCapNhat==grant.SourceUpdated);});
     }
 }

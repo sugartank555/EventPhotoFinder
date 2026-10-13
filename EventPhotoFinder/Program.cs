@@ -29,6 +29,7 @@ builder.Services.Configure<PhotographerOptions>(builder.Configuration.GetSection
 builder.Services.AddScoped<PhotographerAlbumService>();
 builder.Services.AddScoped<ShareLinkService>();
 builder.Services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();
+builder.Services.AddSingleton<EventPhotoFinder.Services.FaceRecognition.PhotoResultStore>();
 builder.Services.AddRateLimiter(rate=>{
     rate.RejectionStatusCode=429;
     rate.AddPolicy("visitor-actions",context=>System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString()??"local",_=>new System.Threading.RateLimiting.FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));

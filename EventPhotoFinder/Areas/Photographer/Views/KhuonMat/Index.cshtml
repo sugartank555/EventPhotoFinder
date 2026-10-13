@@ -32,7 +32,7 @@
     </form>
     <section class="album-gallery-panel face-results" id="ket-qua-loc" aria-label="Ảnh trong album">
         <div class="face-gallery-heading">
-            <h2>@(Model.DaTim ? $"Tìm thấy {Model.KetQua.Count} ảnh" : "Ảnh trong album") <small>@(Model.DaTim ? $"Ngưỡng {Model.Nguong:0.00}" : $"{images.Count} ảnh hiển thị")</small></h2>
+            <h2>@(Model.DaTim ? $"Tìm thấy {Model.TongKetQua} ảnh" : "Ảnh trong album") <small>@(Model.DaTim ? $"Ngưỡng {Model.Nguong:0.00}" : $"{images.Count} ảnh hiển thị")</small></h2>
             @if(Model.DaTim){<a asp-controller="KhuonMat" asp-action="Index" asp-route-albumId="@Model.Album.Id">Bỏ lọc · Xem cả album</a>}
             else if(images.Count==48){<a asp-controller="Album" asp-action="ChiTiet" asp-route-id="@Model.Album.Id">Xem thêm ảnh →</a>}
         </div>
@@ -51,7 +51,7 @@
             @if(Model.DaTim){
                 <form id="download-selected" method="post" asp-controller="HinhAnh" asp-action="TaiNhieu" class="selection-toolbar">
                     <input type="hidden" name="albumId" value="@Model.Album.Id">
-                    <label><input type="checkbox" data-select-matches> Chọn tất cả</label>
+                    <label><input type="checkbox" data-select-matches> Chọn ảnh trên trang</label>
                     <span data-selected-count>0 ảnh đã chọn</span>
                     <button type="submit" class="btn btn-primary" data-download-selected disabled>↓ Tải ảnh đã chọn (ZIP)</button>
                     <small class="muted">Tối đa 25 ảnh / 500 MB</small>
@@ -66,6 +66,13 @@
                     <strong>@item.Anh.TenTepGoc@if(Model.DaTim){<span> · Tương đồng @item.Diem.ToString("0.000")</span>}</strong>
                 </div>
             }</div>
+        }
+        @if(Model.DaTim && Model.SoTrangKetQua>1){
+            <nav class="shared-pagination face-pagination" aria-label="Phân trang kết quả khuôn mặt">
+                @if(Model.TrangKetQua>1){<a asp-action="Index" asp-route-albumId="@Model.Album.Id" asp-route-ketQua="@Model.MaKetQua" asp-route-trang="@(Model.TrangKetQua-1)">← Trang trước</a>}
+                <span>Trang @Model.TrangKetQua / @Model.SoTrangKetQua · @Model.TongKetQua ảnh</span>
+                @if(Model.TrangKetQua<Model.SoTrangKetQua){<a asp-action="Index" asp-route-albumId="@Model.Album.Id" asp-route-ketQua="@Model.MaKetQua" asp-route-trang="@(Model.TrangKetQua+1)">Trang sau →</a>}
+            </nav>
         }
     </section>
 </div>

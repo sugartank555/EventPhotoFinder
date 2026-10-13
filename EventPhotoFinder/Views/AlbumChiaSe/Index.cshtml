@@ -31,7 +31,7 @@
             }else{<h2>@(Model.Filtered ? "Ảnh có khuôn mặt của bạn" : "Ảnh của bạn")</h2>}
             @if(Model.Filtered){<a class="shared-clear-filter" asp-action="Index" asp-route-token="@Model.Token" asp-route-all="true">× Bỏ lọc</a>}
         </div>
-            @if(album.ChoPhepTaiAnh){<form id="download-selected" asp-action="Download" asp-route-token="@Model.Token" method="post" class="selection-toolbar"><label><input type="checkbox" data-select-matches> Chọn tất cả</label><span data-selected-count>0 ảnh đã chọn</span><button class="btn btn-primary" data-download-selected disabled>↓ Tải ảnh đã chọn (ZIP)</button><small>Tối đa 25 ảnh / 500 MB</small></form>}
+            @if(album.ChoPhepTaiAnh){<form id="download-selected" asp-action="Download" asp-route-token="@Model.Token" method="post" class="selection-toolbar"><label><input type="checkbox" data-select-matches> Chọn ảnh trên trang</label><span data-selected-count>0 ảnh đã chọn</span><button class="btn btn-primary" data-download-selected disabled>↓ Tải ảnh đã chọn (ZIP)</button><small>Tối đa 25 ảnh / 500 MB</small></form>}
         @if(Model.Photos.Count==0){
             <div class="shared-empty"><span aria-hidden="true">▧</span><h3>@(Model.Filtered?"Chưa tìm thấy ảnh tương đồng":album.ChoPhepXemTatCaAnh?"Ảnh đang được chuẩn bị":"Tìm ảnh của bạn bằng khuôn mặt")</h3><p>@(Model.Filtered?"Thử ảnh đủ sáng, nhìn rõ mặt và giữ đủ trán, mắt, mũi, cằm.":album.ChoPhepXemTatCaAnh?"Ảnh mới sẽ tự xuất hiện trong khi studio đang nhập album.":Model.FaceReady?"Tải ảnh khuôn mặt ở phía trên để xem những ảnh có bạn.":"Studio đang chuẩn bị chức năng tìm ảnh. Vui lòng quay lại sau.")</p></div>
         }else{

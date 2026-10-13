@@ -7,12 +7,22 @@ using EventPhotoFinder.Services.FaceRecognition;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace EventPhotoFinder.Areas.Photographer.Controllers;
-public sealed class KhuonMatController(UngDungDbContext db,FaceIndexService index,IFaceEngine engine,PhotographerAlbumService plans,Microsoft.Extensions.Options.IOptions<FaceRecognitionOptions> options):CoSoThoAnhController(db)
+public sealed class KhuonMatController(UngDungDbContext db,FaceIndexService index,IFaceEngine engine,PhotographerAlbumService plans,Microsoft.Extensions.Options.IOptions<FaceRecognitionOptions> options,PhotoResultStore results):CoSoThoAnhController(db)
 {
-    [HttpGet] public async Task<IActionResult> Index(int albumId,CancellationToken ct)
+    [HttpGet] public async Task<IActionResult> Index(int albumId,CancellationToken ct,string? ketQua=null,int trang=1)
     {
         var album=await LayAlbumAsync(albumId,ct);if(album==null)return NotFound();
-        var model=new TimKhuonMatVM{Album=album,Nguong=options.Value.MatchThreshold};await FillAsync(model,ct);return View(model);
+        var model=new TimKhuonMatVM{Album=album,Nguong=options.Value.MatchThreshold};
+        if(ketQua!=null) {
+            if(!PhotographerUi.ConHieuLuc(album))return NotFound();
+            var result=results.Read<PhotographerFaceResult>(ketQua);
+            if(result==null || result.AlbumId!=album.Id || result.StudioId!=StudioId || result.SourceUpdated!=album.NgayCapNhat)
+                ModelState.AddModelError("","Kết quả lọc đã hết hạn hoặc album đã thay đổi. Vui lòng chọn selfie và lọc lại.");
+            else if((await plans.ActivePlanAsync(StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat!=true)
+                ModelState.AddModelError("","Gói dịch vụ không còn quyền tìm khuôn mặt.");
+            else { model.MaKetQua=ketQua;await FillResultsAsync(model,result,trang,ct); }
+        }
+        await FillAsync(model,ct);return View(model);
     }
     [HttpPost] public async Task<IActionResult> Quet(int albumId,CancellationToken ct)
     {
@@ -51,14 +61,30 @@ public sealed class KhuonMatController(UngDungDbContext db,FaceIndexService inde
                     model.DiemGanNhat=Math.Max(model.DiemGanNhat??-1,score);
                     if(score>=model.Nguong && (!scores.TryGetValue(candidate.HinhAnhId,out var previous)||score>previous))scores[candidate.HinhAnhId]=score;
                 }
-                var best=scores.OrderByDescending(x=>x.Value).Take(100).ToArray();var ids=best.Select(x=>x.Key).ToArray();
-                var photos=await Db.HinhAnhs.AsNoTracking().Where(x=>x.AlbumId==albumId && ids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,ct);
-                model.KetQua=best.Where(x=>photos.ContainsKey(x.Key)).Select(x=>new AnhKhopVM(photos[x.Key],x.Value)).ToList();model.DaTim=true;
-                if(!await Db.Albums.AsNoTracking().AnyAsync(x=>x.Id==albumId && x.StudioId==StudioId && x.NgayHetHan>DateTime.UtcNow && x.TrangThai!=TrangThaiAlbum.DangXoa && x.TrangThai!=TrangThaiAlbum.HetHan,ct))return NotFound();
+                var fresh=await LayAlbumAsync(albumId,ct);
+                if(fresh==null || !PhotographerUi.ConHieuLuc(fresh))return NotFound();
+                if(fresh.NgayCapNhat!=album.NgayCapNhat)throw new FaceException("Album đã thay đổi trong lúc lọc. Vui lòng thử lại.");
+                var best=scores.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key).Select(x=>new PhotoMatch(x.Key,x.Value)).ToArray();
+                var result=new PhotographerFaceResult(albumId,StudioId,fresh.NgayCapNhat,model.Nguong,model.KhuonMatDaSoSanh,model.DiemGanNhat,best);
+                var expires=DateTime.UtcNow.AddHours(12);if(fresh.NgayHetHan<expires)expires=fresh.NgayHetHan;
+                model.MaKetQua=results.Save(result,expires,best.Length);
+                await FillResultsAsync(model,result,1,ct);
             }
             catch(FaceException ex){ModelState.AddModelError("",ex.Message);}
         }
         await FillAsync(model,ct);return View("Index",model);
+    }
+    private async Task FillResultsAsync(TimKhuonMatVM model,PhotographerFaceResult result,int page,CancellationToken ct)
+    {
+        var ids=result.Matches.Select(x=>x.PhotoId).ToArray();
+        var validIds=(await Db.HinhAnhs.AsNoTracking().Where(x=>x.AlbumId==model.Album.Id && x.Album.StudioId==StudioId &&
+            x.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh && x.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh && ids.Contains(x.Id)).Select(x=>x.Id).ToListAsync(ct)).ToHashSet();
+        var matches=result.Matches.Where(x=>validIds.Contains(x.PhotoId)).ToArray();
+        model.DaTim=true;model.Nguong=result.Threshold;model.KhuonMatDaSoSanh=result.Compared;model.DiemGanNhat=result.Nearest;
+        model.TongKetQua=matches.Length;model.TrangKetQua=Math.Clamp(page,1,model.SoTrangKetQua);
+        var selected=matches.Skip((model.TrangKetQua-1)*48).Take(48).ToArray();var selectedIds=selected.Select(x=>x.PhotoId).ToArray();
+        var photos=await Db.HinhAnhs.AsNoTracking().Where(x=>x.AlbumId==model.Album.Id && selectedIds.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,ct);
+        model.KetQua=selected.Where(x=>photos.ContainsKey(x.PhotoId)).Select(x=>new AnhKhopVM(photos[x.PhotoId],x.Score)).ToList();
     }
     private async Task FillAsync(TimKhuonMatVM model,CancellationToken ct)
     {

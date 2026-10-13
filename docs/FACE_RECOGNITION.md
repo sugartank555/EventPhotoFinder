@@ -10,7 +10,7 @@ Model: YuNet 2023mar + SFace 2021dec FP32, chạy CPU bằng OpenCV DNN trong .N
 4. Chọn ảnh JPEG/PNG có một hoặc nhiều người rõ mặt; tối đa 200 MB / 40 triệu pixel. Xác nhận quyền dùng ảnh, bấm **Tìm ảnh của người này**.
 5. Ngưỡng mặc định 0.45. Đổi xuống 0.40/0.36 khi bỏ sót, hoặc lên 0.50/0.60 khi nhiều ảnh nhầm. Điểm cosine không phải xác suất; cần đánh giá với nhiều selfie khác và cả người không có trong album trước khi dùng cho khách.
 
-Tìm ảnh có trên trang thợ ảnh và trang album chia sẻ cho khách. Ảnh truy vấn nhiều người được so khớp theo từng mặt; kết quả là các ảnh có ít nhất một mặt đạt ngưỡng. Kết quả tối đa 100 ảnh, mỗi ảnh chỉ xuất hiện một lần, xếp theo điểm tốt nhất trong các khuôn mặt của ảnh đó. Vector và selfie không trả về client. Selfie không lưu vào database hay thư mục ảnh; trình duyệt tạo bản ảnh truy vấn tối đa 4096px trước khi gửi. Server vẫn nhận nguồn đến 200 MB khi không tối ưu phía trình duyệt; ASP.NET có thể dùng tệp đệm tạm và tự dọn sau request. Selfie không được lưu lâu dài.
+Tìm ảnh có trên trang thợ ảnh và trang album chia sẻ cho khách. Ảnh truy vấn nhiều người được so khớp theo từng mặt; kết quả là các ảnh có ít nhất một mặt đạt ngưỡng. Không giới hạn tổng số ảnh khớp; mỗi ảnh chỉ xuất hiện một lần, xếp theo điểm tốt nhất giảm dần rồi ID để thứ tự ổn định. Cả trang thợ ảnh và trang chia sẻ phân trang 48 ảnh/lần; chuyển trang dùng kết quả đã lưu tại server, không gửi lại selfie hay chạy nhận diện lại. Vector và selfie không trả về client. Selfie không lưu vào database hay thư mục ảnh; trình duyệt tạo bản ảnh truy vấn tối đa 4096px trước khi gửi. Server vẫn nhận nguồn đến 200 MB khi không tối ưu phía trình duyệt; ASP.NET có thể dùng tệp đệm tạm và tự dọn sau request. Selfie không được lưu lâu dài.
 
 ## Pipeline
 
@@ -45,3 +45,11 @@ ZIP dùng bản gốc, không encode/resize, giới hạn 25 ảnh / 500 MB mỗ
 ## Sửa upload selfie lớn
 
 Form selfie trước đây giới hạn request khoảng 12 MB nên ảnh gốc trên 50 MB bị HTTP 400 ở bước đọc multipart/anti-forgery, trước khi action chạy. Hiện request cho phép 202 MB, mỗi phần multipart tối đa 201 MB, file selfie tối đa 200 MB và 40 triệu pixel. Trình duyệt tự resize nguồn lớn thành JPEG 2048px, quality 95 để gửi nhanh; việc này chỉ ảnh hưởng bản truy vấn, không sửa ảnh gốc album/R2. Nếu quá 200 MB hoặc 40 triệu pixel, giao diện báo rõ lỗi. Bảo vệ anti-forgery vẫn bật. Có kiểm thử gửi file 51 MB với token từ form album, xác nhận request tới bước tìm thay vì bị 400.
+
+## Kết quả lọc nhiều ảnh và phân trang (14/10/2026)
+
+Danh sách ID/điểm khớp được lưu tạm tại `PhotoResultStore` trên server; không lưu selfie, embedding, byte ảnh hoặc URL R2. Trang thợ ảnh giữ mã kết quả ngẫu nhiên 256 bit trong liên kết phân trang và kiểm tra studio/album/gói/hạn album trước lấy kết quả. Trang chia sẻ giữ mã tham chiếu trong cookie mã hóa HttpOnly; danh sách ID không nằm trong cookie. Cookie vẫn kiểm tra hash link, mật khẩu và quyền hiện tại; ảnh không thuộc kết quả của album chỉ cho xem ảnh khớp vẫn bị từ chối, kể cả ở trang sau. Thứ tự điểm khớp không thay đổi khi chuyển trang. ZIP vẫn tối đa 25 ảnh/500 MB mỗi lượt, việc chọn ảnh áp dụng trên trang đang xem.
+
+Kết quả hết hạn sau 30 phút không truy cập, tối đa 12 giờ và không quá hạn album. Cache có ngân sách 64 MB theo kích thước ước lượng; khi cần có thể loại phiên kết quả cũ, không cắt bớt số ảnh khớp. Nếu cache không đủ cho một phiên mới, giao diện báo thử lại thay vì trả một phần kết quả. Restart ứng dụng hoặc album thay đổi sẽ yêu cầu lọc lại; quyền mở khóa bằng mật khẩu vẫn giữ khi chỉ kết quả cache hết hạn. Không cần migration database. Triển khai nhiều instance cần sticky sessions; cache hiện nằm trong RAM riêng từng instance, chưa tích hợp distributed cache.
+
+Kiểm thử bổ sung: 125 ảnh khớp trên ba trang của cả hai luồng, thứ tự điểm giảm dần, không chạy lại engine khi chuyển trang; quyền xem/tải ảnh ở trang thứ ba, chặn ảnh không khớp/album khác, vô hiệu hóa khi nguồn album đổi; cookie giữ 10.000 ID tại server vẫn dưới 1.800 ký tự. Engine giả được dùng cho test phân trang/quyền; thuật toán embedding và ngưỡng nhận diện không thay đổi.

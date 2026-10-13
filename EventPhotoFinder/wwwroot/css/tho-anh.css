@@ -114,3 +114,10 @@ body.viewer-open{overflow:hidden}
 @media(max-width:1199px){.managed-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}}
 @media(max-width:767px){.photo-management{padding:12px}.managed-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.managed-photo-info{padding:10px}.managed-photo-info h2{font-size:12px}.managed-photo-status{font-size:11px}.managed-photo-actions form,.managed-photo-actions .btn{width:100%}.managed-photo-actions .btn{font-size:11px;padding:8px}.managed-photo-size{font-size:10px;overflow-wrap:anywhere}}
 .bulk-photo-actions{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 20px;margin-bottom:20px;border:1px solid var(--line);border-radius:10px;background:#eef4e8}.bulk-photo-actions strong{font-size:14px}.bulk-photo-actions p{margin:5px 0 0;color:var(--muted);font-size:12px}.bulk-photo-actions form{flex-shrink:0}@media(max-width:767px){.bulk-photo-actions{align-items:stretch;flex-direction:column;padding:15px}.bulk-photo-actions .btn{width:100%}}
+.face-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:20px;padding:22px 10px;font-size:13px}.face-pagination a{padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:white}@media(max-width:767px){.face-pagination{gap:10px;font-size:12px}}
+/* The all-photos tab is a compact image gallery; processing details stay in the error tab. */
+.photo-management-gallery{padding:0;border:0;background:transparent;box-shadow:none}
+.photo-management-gallery .managed-photo-grid{gap:6px}
+.photo-management-gallery .managed-photo-card{border:0;border-radius:0;background:transparent}
+.photo-management-gallery .managed-photo-image{border-radius:0}
+@media(max-width:767px){.photo-management-gallery .managed-photo-grid{gap:5px}}

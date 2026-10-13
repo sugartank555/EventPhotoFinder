@@ -350,6 +350,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             services.AddSingleton<TestFaceEngine>(); services.AddSingleton<IFaceEngine>(sp => sp.GetRequiredService<TestFaceEngine>()); services.AddScoped<FaceIndexService>(); services.Configure<FaceRecognitionOptions>(o => o.AutoScan = false);
             services.AddScoped<PhotographerAlbumService>(); services.AddScoped<ShareLinkService>(); services.AddSingleton<PrivatePhotoStorage>();
             services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();
+            services.AddSingleton<PhotoResultStore>();
             services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("visitor-actions",context=>System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("test",_=>new System.Threading.RateLimiting.FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", _ => {}).AddCookie(CookieAuthenticationDefaults.AuthenticationScheme);
             services.AddAuthorization(o => o.AddPolicy("ChiThoAnh", p => p.RequireAuthenticatedUser().RequireRole("ThoAnh")));
