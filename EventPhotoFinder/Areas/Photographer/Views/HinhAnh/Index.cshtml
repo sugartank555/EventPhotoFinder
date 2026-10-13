@@ -2,6 +2,12 @@
 @{ViewData["Title"]=Model.ChiLoi ? "Ảnh cần xử lý lại" : "Ảnh trong album";var active=PhotographerUi.ConHieuLuc(Model.Album);if(active){ViewData["ViewerAlbumId"]=Model.Album.Id;}}
 <div class="page-heading"><div><a class="back-link" asp-controller="Album" asp-action="ChiTiet" asp-route-id="@Model.Album.Id">← @Model.Album.TenAlbum</a><h1>@ViewData["Title"]</h1><p>Theo dõi từng ảnh, xem trạng thái và chọn ảnh bìa.</p></div><div class="actions"><a class="btn @(Model.ChiLoi ? "btn-outline-primary" : "btn-primary")" asp-action="Index" asp-route-albumId="@Model.Album.Id">Tất cả ảnh</a><a class="btn @(Model.ChiLoi ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-albumId="@Model.Album.Id" asp-route-chiLoi="true">Chỉ ảnh lỗi</a></div></div>
 <form method="get" class="filter-bar"><input type="hidden" name="albumId" value="@Model.Album.Id"><input type="hidden" name="chiLoi" value="@Model.ChiLoi.ToString().ToLowerInvariant()"><input name="timKiem" value="@Model.TimKiem" class="form-control" placeholder="Tìm tên ảnh..." aria-label="Tìm tên ảnh"><button class="btn btn-dark">Tìm kiếm</button></form>
+@if(active){
+    <div class="bulk-photo-actions">
+        <div><strong>Xử lý ảnh lỗi cùng lúc</strong><p>Áp dụng cho toàn bộ album, kể cả ảnh ở các trang khác. Ảnh thành công được giữ nguyên.</p></div>
+        <form method="post" asp-action="ThuLaiTatCa"><input type="hidden" name="albumId" value="@Model.Album.Id"><button class="btn btn-primary">↻ Xử lý lại toàn bộ ảnh lỗi</button></form>
+    </div>
+}
 <section class="panel photo-management" aria-label="Danh sách ảnh trong album">
     @if(Model.Anh.Count==0){
         <div class="empty"><span>▧</span><h3>Không có ảnh trong danh sách</h3><p>Ảnh sẽ xuất hiện khi được nhập hoặc khớp với điều kiện lọc.</p></div>

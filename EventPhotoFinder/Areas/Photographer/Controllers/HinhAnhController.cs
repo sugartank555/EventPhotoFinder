@@ -72,6 +72,18 @@ public class HinhAnhController(UngDungDbContext db, PhotographerAlbumService alb
         if (photo == null) return NotFound();
         return await ThaoTacAsync(() => albums.RetryPhotoAsync(StudioId, id, ct), "Đã xếp hàng xử lý lại ảnh.", nameof(Index), "HinhAnh", new { albumId = photo.AlbumId, chiLoi = true });
     }
+    [HttpPost] public async Task<IActionResult> ThuLaiTatCa(int albumId, CancellationToken ct)
+    {
+        var album = await LayAlbumAsync(albumId, ct); if (album == null) return NotFound();
+        try {
+            var result = await albums.RetryAllFailedPhotosAsync(StudioId, albumId, ct);
+            TempData["ThanhCong"] = result.Queued == 0 && result.Skipped == 0 ? "Album không có ảnh lỗi cần xử lý lại." : result.Queued == 0
+                ? $"Không có ảnh lỗi đủ điều kiện xếp hàng. {result.Skipped} ảnh đang có tác vụ, hết lượt thử hoặc chưa đủ điều kiện nhận diện."
+                : $"Đã xếp hàng xử lý lại {result.Queued} ảnh lỗi trong toàn bộ album. Bỏ qua {result.Skipped} ảnh đang có tác vụ, hết lượt thử hoặc chưa đủ điều kiện nhận diện.";
+        }
+        catch (PhotographerException ex) { TempData["Loi"] = ex.Message; }
+        return RedirectToAction("ChiTiet", "Album", new { id = albumId });
+    }
 }
 
 

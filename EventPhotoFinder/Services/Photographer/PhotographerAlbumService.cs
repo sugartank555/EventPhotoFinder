@@ -158,6 +158,42 @@ public sealed class PhotographerAlbumService(UngDungDbContext db, ShareLinkServi
         await db.KhuonMatAnhs.Where(x => x.HinhAnhId == photoId).ExecuteUpdateAsync(x => x.SetProperty(f => f.ConHieuLuc, false), ct);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
     }
+    public async Task<(int Queued, int Skipped)> RetryAllFailedPhotosAsync(int studioId, int albumId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await LockAsync($"photographer:album:{albumId}", ct);
+        var album = await OwnedAsync(studioId, albumId, ct); RequireActive(album);
+        var plan = await ActivePlanAsync(studioId, ct) ?? throw new PhotographerException("Cần gói dịch vụ còn hiệu lực để xử lý lại ảnh.");
+        if (await db.CongViecNens.AnyAsync(x => x.AlbumId == albumId && x.HinhAnhId == null &&
+            (x.TrangThai == TrangThaiCongViec.ChoXuLy || x.TrangThai == TrangThaiCongViec.DangChay), ct))
+            throw new PhotographerException("Album đang có tác vụ xử lý toàn bộ. Vui lòng đợi tác vụ hiện tại hoàn thành.");
+
+        var photos = await db.HinhAnhs.AsNoTracking().Where(x => x.AlbumId == albumId &&
+            (x.TrangThaiNhapAnh == TrangThaiXuLy.ThatBai || x.TrangThaiNhanDien == TrangThaiXuLy.ThatBai))
+            .Select(x => new { x.Id, x.TrangThaiNhapAnh }).ToListAsync(ct);
+        var ids = photos.Select(x => x.Id).ToArray();
+        var jobs = await db.CongViecNens.Where(x => x.AlbumId == albumId && x.HinhAnhId != null && ids.Contains(x.HinhAnhId.Value))
+            .OrderByDescending(x => x.Id).ToListAsync(ct);
+        var busy = jobs.Where(x => x.TrangThai is TrangThaiCongViec.ChoXuLy or TrangThaiCongViec.DangChay).Select(x => x.HinhAnhId!.Value).ToHashSet();
+        var latest = jobs.GroupBy(x => (x.HinhAnhId!.Value, x.LoaiCongViec)).ToDictionary(g => g.Key, g => g.First());
+        var queued = new List<int>();
+        foreach (var photo in photos)
+        {
+            if (busy.Contains(photo.Id)) continue;
+            var type = photo.TrangThaiNhapAnh == TrangThaiXuLy.ThatBai ? LoaiCongViec.NhapAnhTuDrive : LoaiCongViec.XuLyKhuonMat;
+            if (type == LoaiCongViec.XuLyKhuonMat && (photo.TrangThaiNhapAnh != TrangThaiXuLy.HoanThanh || !plan.GoiDichVu.ChoPhepTimKhuonMat)) continue;
+            latest.TryGetValue((photo.Id, type), out var job);
+            if (job != null && job.SoLanThu >= job.SoLanThuToiDa) continue;
+            if (job == null) db.CongViecNens.Add(new CongViecNen { AlbumId = albumId, HinhAnhId = photo.Id, LoaiCongViec = type });
+            else ResetJob(job);
+            queued.Add(photo.Id);
+        }
+        if (queued.Count > 0)
+            await db.KhuonMatAnhs.Where(x => queued.Contains(x.HinhAnhId)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ConHieuLuc, false), ct);
+        await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return (queued.Count, photos.Count - queued.Count);
+    }
+
     public async Task RetryJobAsync(int studioId, long id, CancellationToken ct)
     {
         var albumId = await db.CongViecNens.Where(x => x.Id == id && x.Album.StudioId == studioId).Select(x => (int?)x.AlbumId).SingleOrDefaultAsync(ct)

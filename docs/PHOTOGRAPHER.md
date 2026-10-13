@@ -66,6 +66,8 @@ Logo: tối đa 2 MB, từ 32×32, không quá 4096 mỗi chiều và 4 triệu 
 
 ## Nhập ảnh Google Drive tự động
 
+Trang **Ảnh trong album** hiển thị lưới ảnh và có nút **Xử lý lại toàn bộ ảnh lỗi**. Một lần bấm xếp hàng các ảnh lỗi trong toàn album, không giới hạn ở trang hoặc tên đang lọc; chuyển tới chi tiết album để theo dõi tiến trình. Ảnh thành công, ảnh đang có tác vụ, ảnh hết lượt thử và lỗi nhận diện không đủ điều kiện được bỏ qua. Tác vụ cũ được tái sử dụng và giữ số lần thử; POST có anti-forgery, transaction và kiểm tra chủ studio/gói/hạn album. Nếu Drive từ chối quyền truy cập, cần sửa quyền nguồn trước khi thử lại.
+
 Sau **Lưu & tải ảnh Drive**, ứng dụng chuyển tới chi tiết album. Worker kiểm tra tác vụ mỗi 500 ms; ảnh thu nhỏ của Drive được tải và hiện trước bản gốc theo từng trang (100 ảnh), không cần tải lại trang hoặc chờ nhận diện khuôn mặt. Trang chi tiết hiển thị 48 ảnh gần nhất; **Quản lý tất cả ảnh** mở danh sách có phân trang.
 
 Cần bật **Google Drive API** trong Google Cloud project, tạo API key giới hạn chỉ Google Drive API và IP máy chủ nếu triển khai. Đặt key bằng biến môi trường trước khi chạy app, không commit key vào JSON:
