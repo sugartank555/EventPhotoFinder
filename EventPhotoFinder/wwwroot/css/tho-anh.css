@@ -95,3 +95,21 @@ body.viewer-open{overflow:hidden}
 @media(max-width:1199px){.album-gallery-panel .photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:767px){.album-gallery-panel .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-retry{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.photo-loading{animation:none}}
+.managed-photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.managed-photo-card{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#fff;display:flex;flex-direction:column}
+.managed-photo-card .managed-photo-image{position:relative;aspect-ratio:4/3;padding:0;margin:0;border:0;border-radius:0;overflow:hidden}
+.managed-photo-card .managed-photo-image img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
+.managed-photo-image .photo-open{position:absolute;inset:0;z-index:1;cursor:zoom-in}
+.managed-photo-placeholder{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;text-align:center;padding:12px}
+.managed-photo-placeholder>span:first-child{font-size:36px}
+.managed-cover-badge{position:absolute;top:10px;left:10px;z-index:2;background:#42694b;color:white;padding:5px 9px;border-radius:6px;font-size:11px;pointer-events:none}
+.managed-photo-info{padding:15px;display:flex;flex-direction:column;flex:1}
+.managed-photo-info h2{font-size:14px;font-weight:600;margin:0 0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.managed-photo-size,.managed-face-count{font-size:11px;color:var(--muted);margin:0 0 12px}
+.managed-photo-status{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px}
+.managed-face-count{margin:3px 0 12px}
+.managed-photo-error{color:#a85543;background:#fff3ed;border-radius:6px;padding:9px;font-size:11px;overflow-wrap:anywhere}
+.managed-photo-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.managed-photo-actions .btn{min-height:36px;font-size:12px;padding:8px 12px}
+@media(max-width:1199px){.managed-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}}
+@media(max-width:767px){.photo-management{padding:12px}.managed-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.managed-photo-info{padding:10px}.managed-photo-info h2{font-size:12px}.managed-photo-status{font-size:11px}.managed-photo-actions form,.managed-photo-actions .btn{width:100%}.managed-photo-actions .btn{font-size:11px;padding:8px}.managed-photo-size{font-size:10px;overflow-wrap:anywhere}}
