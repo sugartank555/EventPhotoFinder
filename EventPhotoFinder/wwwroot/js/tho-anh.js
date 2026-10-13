@@ -82,10 +82,13 @@
         const loading = document.getElementById('viewer-loading');
         loading.hidden = false; loading.textContent = original ? 'Đang tải ảnh gốc…' : 'Đang tải ảnh xem trước…';
         const originalButton = document.getElementById('viewer-original');
-        originalButton.disabled = !originalReady;
-        originalButton.textContent = !originalReady ? 'Ảnh gốc chưa sẵn sàng' : original ? 'Xem ảnh nhẹ' : 'Xem ảnh gốc';
-        document.getElementById('viewer-download').hidden = !originalReady;
-        originalButton.setAttribute('aria-pressed', String(original));
+        if (originalButton) {
+            originalButton.disabled = !originalReady;
+            originalButton.textContent = !originalReady ? 'Ảnh gốc chưa sẵn sàng' : original ? 'Xem ảnh nhẹ' : 'Xem ảnh gốc';
+            originalButton.setAttribute('aria-pressed', String(original));
+        }
+        const downloadLink = document.getElementById('viewer-download');
+        downloadLink.hidden = !originalReady || downloadLink.dataset.downloadAllowed === 'false';
         const coverId = document.getElementById('viewer-cover-id');
         if (coverId) {
             coverId.value = photo.dataset.photoId || '';

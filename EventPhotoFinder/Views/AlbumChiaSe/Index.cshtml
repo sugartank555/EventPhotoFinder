@@ -20,7 +20,7 @@
         </form>
     }
     @if(Model.Error!=null){<div class="shared-error" role="alert">@Model.Error</div>}
-    <section class="album-gallery-panel shared-gallery" aria-label="Ảnh trong album" data-shared-progress-url="@Url.Action("Progress",new{token=Model.Token,filtered=Model.Filtered})" data-total="@Model.Total" data-completed="@Model.Completed" data-pending="@Model.Pending.ToString().ToLowerInvariant()"><p data-shared-progress-message class="small muted" role="status" hidden="@(!Model.Pending)">Đang tải ảnh từ Drive. Ảnh sẽ tự cập nhật khi sẵn sàng.</p>
+    <section class="album-gallery-panel shared-gallery" aria-label="Ảnh trong album" data-shared-progress-url="@Url.Action("Progress",new{token=Model.Token,filtered=Model.Filtered})" data-total="@Model.Total" data-completed="@Model.Completed" data-pending="@Model.Pending.ToString().ToLowerInvariant()"><p data-shared-progress-message class="small muted" role="status" hidden="@(!Model.Pending)">Đang tải ảnh từ Drive. Trang sẽ thông báo khi có ảnh mới sẵn sàng.</p>
         <div class="shared-gallery-nav">
             @if(album.ChoPhepXemTatCaAnh){
                 <nav class="shared-gallery-tabs" aria-label="Chế độ xem ảnh">
@@ -38,7 +38,7 @@
             <div class="photo-grid">@foreach(var photo in Model.Photos){
                 <div class="photo-tile match-tile">
                     <img src="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,nho=true})" alt="@photo.TenTepGoc" loading="lazy" decoding="async">
-                    <a class="photo-open" data-lightbox data-photo-name="@photo.TenTepGoc" href="@Url.Action("Photo",new{token=Model.Token,id=photo.Id})" aria-label="Xem ảnh @photo.TenTepGoc"></a>
+                    <a class="photo-open" data-lightbox data-original-ready="@(photo.TrangThaiNhapAnh==EventPhotoFinder.Models.Enums.TrangThaiXuLy.HoanThanh ? "true" : "false")" data-photo-name="@photo.TenTepGoc" href="@Url.Action("Photo",new{token=Model.Token,id=photo.Id})" aria-label="Xem ảnh @photo.TenTepGoc"></a>
                     @if(album.ChoPhepTaiAnh && photo.TrangThaiNhapAnh==EventPhotoFinder.Models.Enums.TrangThaiXuLy.HoanThanh){<label class="match-select"><input type="checkbox" name="hinhAnhIds" value="@photo.Id" form="download-selected" data-match-select data-size="@photo.KichThuocTep" aria-label="Chọn @photo.TenTepGoc"></label><a class="match-download" href="@Url.Action("Photo",new{token=Model.Token,id=photo.Id,taiVe=true})">↓ Tải gốc</a>}
                     <strong>@photo.TenTepGoc</strong>
                 </div>
@@ -48,6 +48,6 @@
     </section>
 }
 </main><footer class="shared-footer"><span>Chia sẻ khoảnh khắc · CD</span>@if(album!=null){<span>Album lưu đến @album.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy")</span>}</footer>
-<dialog id="photo-viewer" class="photo-viewer" aria-label="Xem ảnh trong album"><div class="viewer-toolbar"><span id="viewer-counter"></span><a id="viewer-download" class="viewer-download" href="#" hidden="@(album?.ChoPhepTaiAnh!=true)">↓ Tải ảnh gốc</a><button type="button" id="viewer-close" aria-label="Đóng trình xem ảnh">×</button></div><button type="button" id="viewer-prev" class="viewer-arrow previous" aria-label="Ảnh trước">‹</button><div id="viewer-stage" class="viewer-stage"></div><p id="viewer-loading" class="viewer-loading" role="status">Đang tải ảnh…</p><button type="button" id="viewer-next" class="viewer-arrow next" aria-label="Ảnh tiếp theo">›</button><div class="viewer-footer"><span id="viewer-name"></span><span>← → Chuyển ảnh · Esc Đóng</span></div></dialog>
+<dialog id="photo-viewer" class="photo-viewer" aria-label="Xem ảnh trong album"><div class="viewer-toolbar"><span id="viewer-counter"></span><a id="viewer-download" data-download-allowed="@((album?.ChoPhepTaiAnh==true).ToString().ToLowerInvariant())" class="viewer-download" href="#" hidden="@(album?.ChoPhepTaiAnh!=true)">↓ Tải ảnh gốc</a><button type="button" id="viewer-close" aria-label="Đóng trình xem ảnh">×</button></div><button type="button" id="viewer-prev" class="viewer-arrow previous" aria-label="Ảnh trước">‹</button><div id="viewer-stage" class="viewer-stage"></div><p id="viewer-loading" class="viewer-loading" role="status">Đang tải ảnh…</p><button type="button" id="viewer-next" class="viewer-arrow next" aria-label="Ảnh tiếp theo">›</button><div class="viewer-footer"><span id="viewer-name"></span><span>← → Chuyển ảnh · Esc Đóng</span></div></dialog>
 <script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
 </body></html>

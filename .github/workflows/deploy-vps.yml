@@ -28,6 +28,8 @@ jobs:
         run: |
           dotnet test EventPhotoFinder.Tests/EventPhotoFinder.Tests.csproj -c Release --verbosity minimal
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+          node EventPhotoFinder.Tests/Client/gallery-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Gallery script tests failed.' }
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/tests/Test-UpdateVps.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Deployment script tests failed.' }
       - name: Publish

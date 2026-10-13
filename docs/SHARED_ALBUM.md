@@ -27,3 +27,7 @@ dotnet ef database update --project EventPhotoFinder --startup-project EventPhot
 ```
 
 Có thể dùng script idempotent `deploy/sql/custom-share-slug.sql` thay cho EF CLI. Migration không thay mã chia sẻ của album hiện có.
+
+## Cập nhật ảnh khi đang nhập
+
+Trang khách thăm dò tiến trình và hiển thị nút **Cập nhật ảnh** khi danh sách hoặc trạng thái nhập thay đổi. Không tự tải lại trang: lượt tải ảnh trên mạng chậm, selfie đã chọn, checkbox tải ZIP và cửa sổ xem ảnh được giữ nguyên. Chỉ tải lại khi người dùng bấm nút cập nhật. Kiểm thử JavaScript chạy bằng `node EventPhotoFinder.Tests/Client/gallery-tests.cjs` và được thêm vào CI.
