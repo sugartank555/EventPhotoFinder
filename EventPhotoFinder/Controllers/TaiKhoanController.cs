@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Encodings.Web;
 using EventPhotoFinder.Data;
 using EventPhotoFinder.Models;
 using EventPhotoFinder.Models.Enums;
@@ -76,11 +77,11 @@ public class TaiKhoanController : Controller
             });
 
         if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
-            return LocalRedirect(model.ReturnUrl);
+            return ChuyenTrang(model.ReturnUrl);
 
         return user.VaiTro == VaiTroNguoiDung.QuanTriVien
-            ? RedirectToAction("Index", "BangDieuKhien", new { area = "Admin" })
-            : RedirectToAction("Index", "BangDieuKhien", new { area = "Photographer" });
+            ? ChuyenTrang(Url.Action("Index", "BangDieuKhien", new { area = "Admin" })!)
+            : ChuyenTrang(Url.Action("Index", "BangDieuKhien", new { area = "Photographer" })!);
     }
 
     [AllowAnonymous]
@@ -130,7 +131,7 @@ public class TaiKhoanController : Controller
         }
 
         TempData["ThongBao"] = "Đăng ký thành công! Hãy đăng nhập để tiếp tục.";
-        return RedirectToAction(nameof(DangNhap));
+        return ChuyenTrang(Url.Action(nameof(DangNhap))!);
     }
 
     [Authorize]
@@ -139,7 +140,7 @@ public class TaiKhoanController : Controller
     public async Task<IActionResult> DangXuat()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return RedirectToAction(nameof(DangNhap));
+        return ChuyenTrang(Url.Action(nameof(DangNhap))!);
     }
 
     [AllowAnonymous]
@@ -147,6 +148,24 @@ public class TaiKhoanController : Controller
     public IActionResult TuChoiTruyCap() => View();
 
     private IActionResult ChuyenTheoVaiTro() => User.IsInRole("QuanTriVien")
-        ? RedirectToAction("Index", "BangDieuKhien", new { area = "Admin" })
-        : RedirectToAction("Index", "BangDieuKhien", new { area = "Photographer" });
+        ? ChuyenTrang(Url.Action("Index", "BangDieuKhien", new { area = "Admin" })!)
+        : ChuyenTrang(Url.Action("Index", "BangDieuKhien", new { area = "Photographer" })!);
+
+    private IActionResult ChuyenTrang(string url)
+    {
+        if (!Url.IsLocalUrl(url)) throw new InvalidOperationException("Địa chỉ chuyển trang phải thuộc website.");
+        // Explicit POST -> GET semantics and a typed HTML body keep account responses
+        // unambiguous for mobile browsers and intermediaries handling empty redirects.
+        var target = Url.Content(url);
+        Response.Headers.Location = target;
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        var html = $"<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Chuyển trang</title></head><body><p>Đang chuyển trang. <a href=\"{HtmlEncoder.Default.Encode(target)}\">Tiếp tục</a></p></body></html>";
+        return new ContentResult
+        {
+            Content = html,
+            ContentType = "text/html; charset=utf-8",
+            StatusCode = HttpMethods.IsPost(Request.Method) ? StatusCodes.Status303SeeOther : StatusCodes.Status302Found
+        };
+    }
 }

@@ -88,6 +88,7 @@ Mã bảo vệ link trên laptop dùng Data Protection của máy cũ. Nếu tra
 - 500.30: kiểm tra production.json hợp lệ, SQL login/instance, quyền thư mục; mở Event Viewer → Windows Logs → Application. Có thể chạy `dotnet EventPhotoFinder.dll` từ site trong PowerShell với EVENTPHOTO_CONFIG_FILE để xem lỗi khởi động.
 - Không quét được mặt: kiểm tra App_Data/face-models, OpenCvSharpExtern.dll, libSkiaSharp.dll và Visual C++ x64.
 - Không đăng nhập được: dùng HTTPS, không HTTP.
+- Safari hỏi tải tệp `DangNhap`/`DangXuat`: phản hồi chuyển trang của tài khoản dùng HTTP 303 sau POST, `text/html; charset=utf-8`, nội dung HTML có liên kết tiếp tục và `no-store`. Đây là bản sửa tương thích cho phản hồi chuyển hướng; chưa chứng minh lỗi kết nối trên thiết bị xuất phát từ ứng dụng. Sau deploy cần thử đăng nhập/đăng xuất trên iPhone thật. Nếu vẫn báo mất kết nối, đối chiếu IIS log và log proxy theo thời điểm thử, status/substatus/Win32 status, giao thức HTTP và các header `Location`, `Content-Type`, `Content-Disposition`; không ghi giá trị cookie hoặc mật khẩu. Website hiện có lớp proxy quảng bá HTTP/3, nên kiểm tra cả phía proxy thay vì chỉ IIS.
 - 413 / ảnh lớn bị từ chối: web.config đã cho 202 MiB; kiểm tra giới hạn thêm ở proxy nếu có.
 - Link còn localhost: sửa PublicBaseUrl trong production.json và recycle app pool.
 

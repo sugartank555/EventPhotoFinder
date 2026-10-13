@@ -39,7 +39,7 @@ public sealed partial class PhotographerTests
         };
         request.Headers.Add("Cookie", SharedCookies(page));
         var response = await _client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(HttpStatusCode.SeeOther, response.StatusCode);
         Assert.Equal("/TaiKhoan/DangNhap", response.Headers.Location!.OriginalString);
         using var scope = _server.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<UngDungDbContext>();
