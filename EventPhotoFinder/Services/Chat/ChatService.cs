@@ -4,6 +4,8 @@ using EventPhotoFinder.Models;
 using EventPhotoFinder.Models.Enums;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using EventPhotoFinder.Options;
+using Microsoft.Extensions.Options;
 
 namespace EventPhotoFinder.Services.Chat;
 
@@ -11,7 +13,7 @@ public sealed record ChatMessage(long Id, int ThoAnhId, int NguoiGuiId, string T
     bool TuQuanTriVien, string NoiDung, DateTime NgayGui, Guid MaYeuCau);
 public sealed record ChatConversation(int ThoAnhId, string HoTen, string Email, string? TinCuoi, DateTime? NgayGui);
 
-public sealed class ChatService(UngDungDbContext db)
+public sealed class ChatService(UngDungDbContext db, ChatPresence presence, IOptions<ChatEmailOptions> emailOptions)
 {
     public async Task<NguoiDung> AuthenticateAsync(ClaimsPrincipal principal, CancellationToken ct)
     {
@@ -77,6 +79,8 @@ public sealed class ChatService(UngDungDbContext db)
             throw new HubException("Bạn gửi quá nhanh. Vui lòng chờ một phút.");
         var message = new TinNhanChat { ThoAnhId = photographerId, NguoiGuiId = user.Id,
             TuQuanTriVien = user.VaiTro == VaiTroNguoiDung.QuanTriVien, NoiDung = body, MaYeuCau = requestId };
+        if (!message.TuQuanTriVien && emailOptions.Value.Enabled)
+            message.EmailChoGui = !await AnyAdminOnlineAsync(ct);
         db.TinNhanChats.Add(message);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException)
@@ -102,6 +106,13 @@ public sealed class ChatService(UngDungDbContext db)
             (x.VaiTro == VaiTroNguoiDung.QuanTriVien || (x.Id == photographerId && x.VaiTro == VaiTroNguoiDung.ThoAnh)))
             .Select(x => new { x.Id, x.VaiTro, x.PhienBanXacThuc }).ToListAsync(ct);
         return users.Select(x => $"{x.Id}:{x.VaiTro}:{x.PhienBanXacThuc}").ToList();
+    }
+
+    public async Task<bool> AnyAdminOnlineAsync(CancellationToken ct)
+    {
+        var admins = await db.NguoiDungs.AsNoTracking().Where(x => x.DangHoatDong && x.VaiTro == VaiTroNguoiDung.QuanTriVien)
+            .Select(x => new { x.Id, x.PhienBanXacThuc }).ToListAsync(ct);
+        return presence.AnyOnline(admins.Select(x => $"{x.Id}:QuanTriVien:{x.PhienBanXacThuc}"));
     }
 
     private static IQueryable<ChatMessage> Project(IQueryable<TinNhanChat> query) => query.Select(x =>

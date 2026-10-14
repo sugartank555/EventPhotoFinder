@@ -13,4 +13,8 @@ public sealed class TinNhanChat
     [MaxLength(2000)] public string NoiDung { get; set; } = string.Empty;
     public DateTime NgayGui { get; set; } = DateTime.UtcNow;
     public Guid MaYeuCau { get; set; }
+    public bool EmailChoGui { get; set; }
+    public int EmailSoLanThu { get; set; }
+    public DateTime? EmailThuLaiLuc { get; set; }
+    public DateTime? EmailDaGuiLuc { get; set; }
 }

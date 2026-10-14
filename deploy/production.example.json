@@ -10,6 +10,17 @@
     "VisitorEnabled": true
   },
   "DataProtection": { "KeyDirectory": "C:\\EventPhotoFinder\\data\\keys" },
+  "ChatEmail": {
+    "Enabled": false,
+    "Host": "smtp.gmail.com",
+    "Port": 587,
+    "Username": "YOUR_SENDER@gmail.com",
+    "Password": "PASTE_GMAIL_APP_PASSWORD",
+    "From": "YOUR_SENDER@gmail.com",
+    "To": "YOUR_ADMIN@gmail.com",
+    "PublicBaseUrl": "https://YOUR_DOMAIN",
+    "CooldownMinutes": 5
+  },
   "GoogleDrive": { "ApiKey": "PASTE_GOOGLE_DRIVE_API_KEY", "MaxFileMegabytes": 200, "MaxPixels": 40000000 },
   "R2": {
     "Enabled": true,

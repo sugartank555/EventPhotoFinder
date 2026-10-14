@@ -1,0 +1,6 @@
+@if (User.IsInRole("QuanTriVien") && ViewContext.RouteData.Values["controller"]?.ToString() != "Chat")
+{
+    <div hidden data-admin-chat-presence data-hub-url="@Url.Content("~/hubs/chat")">@Html.AntiForgeryToken()</div>
+    <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+    <script src="~/js/admin-chat-presence.js" asp-append-version="true"></script>
+}

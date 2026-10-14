@@ -32,6 +32,7 @@ public class UngDungDbContext : DbContext
             chat.HasOne(x => x.NguoiGui).WithMany().HasForeignKey(x => x.NguoiGuiId).OnDelete(DeleteBehavior.Restrict);
             chat.HasIndex(x => new { x.ThoAnhId, x.Id });
             chat.HasIndex(x => new { x.NguoiGuiId, x.MaYeuCau }).IsUnique();
+            chat.HasIndex(x => new { x.EmailChoGui, x.EmailThuLaiLuc });
         });
 
         // Đặt tên bảng trong SQL Server

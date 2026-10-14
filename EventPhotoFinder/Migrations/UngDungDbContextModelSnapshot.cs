@@ -490,6 +490,18 @@ namespace EventPhotoFinder.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("EmailChoGui")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("EmailDaGuiLuc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmailSoLanThu")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EmailThuLaiLuc")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("MaYeuCau")
                         .HasColumnType("uniqueidentifier");
 
@@ -511,6 +523,8 @@ namespace EventPhotoFinder.Migrations
                         .HasColumnType("bit");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EmailChoGui", "EmailThuLaiLuc");
 
                     b.HasIndex("NguoiGuiId", "MaYeuCau")
                         .IsUnique();

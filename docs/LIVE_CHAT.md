@@ -28,4 +28,6 @@ Bật **WebSocket Protocol** trong IIS Role Services, giữ HTTPS và Maximum Wo
 
 Thư viện client `@microsoft/signalr` 8.0.17 nằm tại `wwwroot/lib/signalr`, kèm giấy phép MIT; không phụ thuộc CDN lúc sử dụng.
 
+Thông báo Gmail khi admin offline: xem [CHAT_EMAIL.md](CHAT_EMAIL.md). Cần migration `ThongBaoEmailChat`, cấu hình SMTP trên VPS và bản code mới.
+
 Tài liệu SignalR: https://learn.microsoft.com/aspnet/core/signalr/javascript-client?view=aspnetcore-8.0

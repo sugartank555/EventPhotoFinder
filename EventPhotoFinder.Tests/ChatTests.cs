@@ -28,7 +28,7 @@ public sealed class ChatTests : IAsyncLifetime
             new NguoiDung { Id = 2, HoTen = "Thợ ảnh B", Email = "b@example.test" },
             new NguoiDung { Id = 3, HoTen = "Admin", Email = "admin@example.test", VaiTro = VaiTroNguoiDung.QuanTriVien });
         await db.SaveChangesAsync();
-        chat = new(db);
+        chat = new(db, new ChatPresence(TimeProvider.System), Microsoft.Extensions.Options.Options.Create(new EventPhotoFinder.Options.ChatEmailOptions()));
     }
 
     [Fact]

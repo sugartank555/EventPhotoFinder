@@ -35,6 +35,9 @@ public sealed class ChatSocketTests
         {
             services.AddDbContext<UngDungDbContext>(o => o.UseSqlite(connectionString));
             services.AddScoped<ChatService>(); services.AddSignalR();
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<ChatPresence>();
+            services.AddOptions<EventPhotoFinder.Options.ChatEmailOptions>();
             services.AddSingleton<IUserIdProvider, ChatUserIdProvider>();
             services.AddControllersWithViews().AddApplicationPart(typeof(ChatHub).Assembly);
             services.AddAuthentication("ChatTest").AddScheme<AuthenticationSchemeOptions, ChatAuthHandler>("ChatTest", _ => { });
@@ -66,9 +69,14 @@ public sealed class ChatSocketTests
         Assert.Contains("data-admin=\"false\"", photographerPage);
         Assert.Contains("__RequestVerificationToken", photographerPage);
         Assert.Contains("/lib/signalr/signalr.min.js", photographerPage);
+        Assert.DoesNotContain("data-admin-chat-presence", photographerPage);
         var adminPage = await http.GetStringAsync("/Admin/Chat?user=3");
         Assert.Contains("data-admin=\"true\"", adminPage);
         Assert.Contains("chat-conversations", adminPage);
+        Assert.DoesNotContain("data-admin-chat-presence", adminPage); // The chat page already has its own socket.
+        var adminUsersPage = await http.GetStringAsync("/Admin/NguoiDung?user=3");
+        Assert.Contains("data-admin-chat-presence", adminUsersPage);
+        Assert.Contains("admin-chat-presence.js", adminUsersPage);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.GetAsync("/Admin/Chat?user=1")).StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await http.GetAsync("/Photographer/Chat")).StatusCode);
         using var a = await Connect(server, 1);

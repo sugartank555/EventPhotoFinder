@@ -27,6 +27,13 @@ if(!string.IsNullOrWhiteSpace(keyDirectory)){
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 16 * 1024);
 builder.Services.AddScoped<EventPhotoFinder.Services.Chat.ChatService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<EventPhotoFinder.Services.Chat.ChatPresence>();
+builder.Services.AddOptions<ChatEmailOptions>().Bind(builder.Configuration.GetSection("ChatEmail"))
+    .Validate(options => options.IsValid(), "ChatEmail: kiểm tra SMTP, địa chỉ gửi/nhận và PublicBaseUrl HTTPS.").ValidateOnStart();
+builder.Services.AddScoped<EventPhotoFinder.Services.Chat.IChatEmailSender, EventPhotoFinder.Services.Chat.ChatEmailSender>();
+builder.Services.AddScoped<EventPhotoFinder.Services.Chat.ChatEmailProcessor>();
+builder.Services.AddHostedService<EventPhotoFinder.Services.Chat.ChatEmailWorker>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, EventPhotoFinder.Services.Chat.ChatUserIdProvider>();
 builder.Services.Configure<PhotographerOptions>(builder.Configuration.GetSection("Photographer"));
 builder.Services.AddScoped<PhotographerAlbumService>();

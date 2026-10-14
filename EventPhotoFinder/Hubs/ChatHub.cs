@@ -5,12 +5,20 @@ using Microsoft.AspNetCore.SignalR;
 namespace EventPhotoFinder.Hubs;
 
 [Authorize(Roles = "ThoAnh,QuanTriVien")]
-public sealed class ChatHub(ChatService chat) : Hub
+public sealed class ChatHub(ChatService chat, ChatPresence presence) : Hub
 {
     public override async Task OnConnectedAsync()
     {
-        await chat.AuthenticateAsync(Context.User!, Context.ConnectionAborted);
+        var user = await chat.AuthenticateAsync(Context.User!, Context.ConnectionAborted);
+        if (user.VaiTro == EventPhotoFinder.Models.Enums.VaiTroNguoiDung.QuanTriVien)
+            presence.Connect(Context.ConnectionId, Context.UserIdentifier!);
         await base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        presence.Disconnect(Context.ConnectionId);
+        return base.OnDisconnectedAsync(exception);
     }
 
     public Task<List<ChatConversation>> Conversations(string? search) =>
