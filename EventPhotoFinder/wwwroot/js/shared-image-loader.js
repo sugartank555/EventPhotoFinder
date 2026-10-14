@@ -1,6 +1,7 @@
 (() => {
     'use strict';
-    const gallery = document.querySelector('[data-shared-progress-url]');
+    const gallery = document.querySelector('[data-shared-progress-url]') ||
+        (document.querySelector('img[data-photo-src]') ? document : null);
     if (!gallery) return;
     const limit = window.matchMedia('(max-width: 767px)').matches ? 3 : 6;
     const jobs = new Map(), queue = [];
@@ -11,6 +12,7 @@
             const job = queue.shift();
             if (job.state !== 'queued' || !job.visible) continue;
             job.state = 'loading'; active++;
+            job.image.loading = 'eager'; // Visibility is already managed by this queue.
             job.image.closest('.photo-tile')?.classList.add('photo-loading');
             const finish = () => {
                 if (job.state !== 'loading') return;

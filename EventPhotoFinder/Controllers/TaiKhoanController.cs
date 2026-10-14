@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EventPhotoFinder.Controllers;
 
 [Route("TaiKhoan")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class TaiKhoanController : Controller
 {
     private readonly UngDungDbContext _db;
@@ -32,12 +33,12 @@ public class TaiKhoanController : Controller
     [AllowAnonymous]
     [HttpPost("DangNhap")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DangNhap(DangNhapViewModel model)
+    public async Task<IActionResult> DangNhap(DangNhapViewModel model, CancellationToken ct = default)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid) return DangNhapLoi(model);
 
         var email = model.Email.Trim().ToLowerInvariant();
-        var user = await _db.NguoiDungs.SingleOrDefaultAsync(x => x.Email == email);
+        var user = await _db.NguoiDungs.SingleOrDefaultAsync(x => x.Email == email, ct);
         var ketQua = user is null
             ? PasswordVerificationResult.Failed
             : _hasher.VerifyHashedPassword(user, user.MatKhauMaHoa, model.MatKhau);
@@ -45,14 +46,15 @@ public class TaiKhoanController : Controller
         if (user is null || !user.DangHoatDong || ketQua == PasswordVerificationResult.Failed)
         {
             ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
-            return View(model);
+            return DangNhapLoi(model);
         }
 
         if (ketQua == PasswordVerificationResult.SuccessRehashNeeded)
             user.MatKhauMaHoa = _hasher.HashPassword(user, model.MatKhau);
 
         user.LanDangNhapCuoi = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
+        ct.ThrowIfCancellationRequested();
 
         var claims = new List<Claim>
         {
@@ -77,11 +79,24 @@ public class TaiKhoanController : Controller
             });
 
         if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
-            return ChuyenTrang(model.ReturnUrl);
+            return DangNhapThanhCong(model.ReturnUrl);
 
         return user.VaiTro == VaiTroNguoiDung.QuanTriVien
-            ? ChuyenTrang(Url.Action("Index", "BangDieuKhien", new { area = "Admin" })!)
-            : ChuyenTrang(Url.Action("Index", "BangDieuKhien", new { area = "Photographer" })!);
+            ? DangNhapThanhCong(Url.Action("Index", "BangDieuKhien", new { area = "Admin" })!)
+            : DangNhapThanhCong(Url.Action("Index", "BangDieuKhien", new { area = "Photographer" })!);
+    }
+
+    private bool DangNhapJson => Request.Headers.Accept.ToString().Split(',').Any(x => x.Trim() == "application/json");
+
+    private IActionResult DangNhapLoi(DangNhapViewModel model) => DangNhapJson
+        ? BadRequest(new { errors = ModelState.Values.SelectMany(x => x.Errors).Select(x =>
+            string.IsNullOrEmpty(x.ErrorMessage) ? "Thông tin đăng nhập chưa hợp lệ." : x.ErrorMessage).ToArray() })
+        : View("DangNhap", model);
+
+    private IActionResult DangNhapThanhCong(string url)
+    {
+        if (!Url.IsLocalUrl(url)) throw new InvalidOperationException("Địa chỉ chuyển trang phải thuộc website.");
+        return DangNhapJson ? Json(new { redirectUrl = Url.Content(url) }) : ChuyenTrang(url);
     }
 
     [AllowAnonymous]

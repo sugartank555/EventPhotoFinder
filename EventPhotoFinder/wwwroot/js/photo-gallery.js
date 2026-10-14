@@ -31,6 +31,7 @@
     }
     function update(gallery, photos, shared = false) {
         const started = now();
+        const managed = Boolean(window.SharedImageLoader && (shared || gallery.id === 'drive-gallery' || gallery.querySelector('[data-photo-src]')));
         let grid = gallery.querySelector('.photo-grid');
         if (!grid) { grid = document.createElement('div'); grid.className = 'photo-grid'; gallery.querySelector('.shared-empty')?.remove(); gallery.querySelector('.empty')?.remove(); gallery.append(grid); }
         const existing = new Map([...grid.children].map(tile => [tile.dataset.photoId, tile]));
@@ -41,7 +42,7 @@
             if (photo.url && !image) {
                 tile.querySelector('.photo-placeholder')?.remove();
                 image = document.createElement('img'); image.alt = photo.ten;
-                if (shared && window.SharedImageLoader) { image.width = photo.width > 0 ? photo.width : 1200; image.height = photo.height > 0 ? photo.height : 800; }
+                if (managed) { image.width = photo.width > 0 ? photo.width : 1200; image.height = photo.height > 0 ? photo.height : 800; }
                 image.loading = index < 8 ? 'eager' : 'lazy'; image.fetchPriority = index < 4 ? 'high' : 'auto'; image.decoding = 'async'; tile.append(image);
             }
             if (image) {
@@ -49,7 +50,7 @@
                 tile.dataset.photoUrl = photo.url || '';
                 if (photo.url && old !== photo.url) {
                     tile.classList.add('photo-loading'); image.hidden = false; image.dataset.loadStarted = String(now());
-                    if (shared && window.SharedImageLoader) window.SharedImageLoader.schedule(image, photo.url);
+                    if (managed) window.SharedImageLoader.schedule(image, photo.url);
                     else image.src = photo.url;
                 }
                 watch(image);
@@ -80,7 +81,7 @@
         const keep = new Set(photos.map(p => String(p.id)));
         for (const [id, tile] of existing) if (!keep.has(id)) {
             const image = tile.querySelector('img');
-            if (image && shared) window.SharedImageLoader?.release(image);
+            if (image) window.SharedImageLoader?.release(image);
             tile.remove();
         }
         window.EventPhotoViewer?.refresh();

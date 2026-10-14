@@ -5,7 +5,7 @@
     let failures = 0;
     let photoState = '';
     let stopped = false, timer, controller, generation = 0;
-    const later = delay => { if (!stopped) timer = setTimeout(poll, delay); };
+    const later = delay => { clearTimeout(timer); if (!stopped) timer = setTimeout(poll, delay); };
     async function poll() {
         if (stopped) return;
         if (document.hidden) { later(2500); return; }

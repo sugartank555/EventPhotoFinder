@@ -17,7 +17,8 @@
     let ready = false, loading = false, sending = false, generation = 0, listVersion = 0;
     let history = new Map(), pending = null;
     const unseen = new Set();
-    const fail = (ex) => { error.textContent = ex?.message || 'Không thể tải tin nhắn. Vui lòng thử lại.'; error.hidden = false; };
+    let lifecycle;
+    const fail = (ex) => { if (lifecycle && !lifecycle.isActive()) return; error.textContent = ex?.message || 'Không thể tải tin nhắn. Vui lòng thử lại.'; error.hidden = false; };
     const controls = () => {
         content.disabled = !ready || !selected || loading || sending;
         send.disabled = content.disabled || !content.value.trim();
@@ -88,6 +89,7 @@
     }
 
     connection.on('MessageReceived', m => {
+        if (lifecycle && !lifecycle.isActive()) return;
         if (m.thoAnhId === selected) {
             const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 100;
             history.set(m.id, m); render(nearBottom);
@@ -98,33 +100,30 @@
         ready = true; status.textContent = 'Đã kết nối'; controls();
         await Promise.all([list(), load()]);
     }
-    connection.onreconnecting(() => { ready = false; status.textContent = 'Đang kết nối lại…'; controls(); });
-    connection.onreconnected(() => connected().catch(fail));
-    connection.onclose(() => { ready = false; status.textContent = 'Mất kết nối. Đang thử lại…'; controls(); setTimeout(start, 5000); });
-    async function start() {
-        try { await connection.start(); }
-        catch (ex) { ready = false; status.textContent = 'Chưa kết nối'; controls(); fail(ex); setTimeout(start, 10000); return; }
-        try { await connected(); } catch (ex) { fail(ex); }
-    }
     content.addEventListener('input', controls);
     content.addEventListener('keydown', e => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!send.disabled) document.getElementById('chat-form').requestSubmit(); }
     });
     document.getElementById('chat-form').addEventListener('submit', async e => {
         e.preventDefault(); if (send.disabled) return;
-        const body = content.value.trim(), photographerId = selected;
+        const body = content.value.trim(), photographerId = selected, version = generation;
         // Retrying after a lost acknowledgement uses the same ID to avoid duplicates.
         if (!pending || pending.body !== body || pending.photographerId !== photographerId)
             pending = { body, photographerId, id: crypto.randomUUID() };
         sending = true; controls(); error.hidden = true;
         try {
             const message = await connection.invoke('Send', photographerId, body, pending.id);
-            if (selected === photographerId) { history.set(message.id, message); render(); content.value = ''; pending = null; }
-        } catch (ex) { fail(ex); }
-        finally { sending = false; controls(); if (!content.disabled) content.focus(); }
+            if (version === generation && selected === photographerId) { history.set(message.id, message); render(); content.value = ''; pending = null; }
+        } catch (ex) { if (version === generation) fail(ex); }
+        finally { if (version === generation) { sending = false; controls(); if (!content.disabled) content.focus(); } }
     });
     older.addEventListener('click', () => { if (history.size) load(Math.min(...history.keys())); });
     let searchTimer;
     search?.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => list().catch(fail), 300); });
-    start();
+    lifecycle = window.ChatConnectionLifecycle.attach(connection, {
+        connected,
+        offline() { ready = false; status.textContent = 'Đang kết nối lại…'; controls(); },
+        error(ex) { if (connection.state !== 'Connected') ready = false; controls(); fail(ex); },
+        suspended() { ready = false; generation++; listVersion++; loading = false; sending = false; clearTimeout(searchTimer); controls(); }
+    });
 })();

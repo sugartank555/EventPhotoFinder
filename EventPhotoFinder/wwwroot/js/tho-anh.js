@@ -27,10 +27,16 @@
         catch { input.focus(); input.select(); feedback.textContent = 'Hãy nhấn Ctrl+C hoặc chọn Sao chép trên thiết bị để sao chép liên kết.'; }
     }));
     document.querySelectorAll('[data-selfie-form]').forEach(form => {
-        let prepared = false;
+        let prepared = false, preparing = false, formGeneration = 0, busyButton, busyLabel;
+        const resetPreparation = () => {
+            formGeneration++; prepared = false; preparing = false;
+            if (busyButton) { busyButton.disabled = false; busyButton.textContent = busyLabel; }
+        };
         const input = form.querySelector('input[name="selfie"]');
-        input?.addEventListener('change', () => { prepared = false; });
+        input?.addEventListener('change', resetPreparation);
+        if (typeof window !== 'undefined') window.addEventListener('pagehide', resetPreparation);
         form.addEventListener('submit', async event => {
+            if (preparing) { event.preventDefault(); return; }
             if (prepared) return;
             event.preventDefault();
             const file = input.files[0], submitter = event.submitter || form.querySelector('button[type="submit"],button:not([type])');
@@ -41,10 +47,13 @@
             if (file.size > 200 * 1048576) { feedback.textContent = 'Ảnh vượt giới hạn 200 MB. Hãy chọn ảnh nhỏ hơn.'; return; }
             if (!['image/jpeg', 'image/png', ''].includes(file.type)) { feedback.textContent = 'Hãy chọn ảnh JPEG hoặc PNG.'; return; }
             const originalLabel = submitter?.textContent;
+            const version = formGeneration;
+            preparing = true; busyButton = submitter; busyLabel = originalLabel;
             if (submitter) { submitter.disabled = true; submitter.textContent = 'Đang chuẩn bị ảnh…'; }
             let bitmap;
             try {
                 bitmap = await createImageBitmap(file);
+                if (version !== formGeneration) return;
                 if (bitmap.width * bitmap.height > 40000000) throw new Error('pixels');
                 if (Math.max(bitmap.width, bitmap.height) > 4096 || file.size > 10 * 1048576) {
                     const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
@@ -54,18 +63,21 @@
                     context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
                     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
                     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+                    if (version !== formGeneration) { canvas.width = 0; canvas.height = 0; return; }
                     if (!blob) throw new Error('encode');
                     const transfer = new DataTransfer(); transfer.items.add(new File([blob], 'selfie-tim-anh.jpg', { type: 'image/jpeg' })); input.files = transfer.files;
                     canvas.width = 0; canvas.height = 0;
                 }
                 prepared = true;
+                preparing = false;
                 feedback.textContent = 'Đang tìm ảnh theo khuôn mặt…';
                 if (submitter) { submitter.disabled = false; submitter.textContent = originalLabel; }
                 form.requestSubmit(submitter);
             } catch (error) {
+                if (version !== formGeneration) return;
                 feedback.textContent = error.message === 'pixels' ? 'Ảnh vượt 40 triệu pixel. Hãy cắt ảnh chân dung nhỏ hơn.' : 'Không đọc được ảnh. Hãy chọn một ảnh JPEG/PNG khác.';
                 if (submitter) { submitter.disabled = false; submitter.textContent = originalLabel; }
-            } finally { bitmap?.close(); }
+            } finally { bitmap?.close(); if (version === formGeneration) preparing = false; }
         });
     });
     const viewer = document.getElementById('photo-viewer');
@@ -152,11 +164,17 @@
         if (event.key === 'Escape') { event.preventDefault(); viewer.close(); return; }
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); showPhoto(viewerIndex + (event.key === 'ArrowLeft' ? -1 : 1)); }
     });
-    viewer?.addEventListener('close', () => {
+    function disposeViewer() {
         for (const image of neighbours.values()) image.removeAttribute('src'); neighbours.clear();
         document.getElementById('viewer-stage').querySelector('img')?.removeAttribute('src');
         viewerGeneration++; document.getElementById('viewer-stage').replaceChildren();
-        document.body.classList.remove('viewer-open'); viewerTrigger?.focus();
+        document.body.classList.remove('viewer-open'); currentPreviewUrl = null;
+    }
+    viewer?.addEventListener('close', () => { disposeViewer(); viewerTrigger?.focus(); });
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', () => {
+        if (!viewer) return;
+        if (viewer.open) viewer.close();
+        disposeViewer();
     });
     viewer?.addEventListener('click', event => { if (event.target === viewer || event.target.id === 'viewer-stage') viewer.close(); });
     let swipeStart;
@@ -199,17 +217,22 @@
     });
     const progress = document.querySelector('[data-progress-url]');
     if (!progress) return;
-    let stopped = false;
+    let stopped = false, finished = false, pollGeneration = 0, pollTimer, controller;
+    const later = () => { clearTimeout(pollTimer); if (!stopped) pollTimer = setTimeout(poll, 1000); };
     let failures = 0;
     let galleryState = "";
     async function poll() {
         if (stopped) return;
-        if (document.hidden) { setTimeout(poll, 1000); return; }
+        if (document.hidden) { later(); return; }
         const feedback = document.getElementById('poll-status');
+        const version = pollGeneration;
+        const request = controller = new AbortController();
+        const deadline = setTimeout(() => request.abort(), 15000);
         try {
-            const response = await fetch(progress.dataset.progressUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(15000) : undefined });
+            const response = await fetch(progress.dataset.progressUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('unavailable');
             const state = await response.json();
+            if (stopped || version !== pollGeneration) return;
             progress.querySelectorAll('[data-count]').forEach(element => { element.textContent = Number(state[element.dataset.count]).toLocaleString('vi-VN'); });
             const badge = document.getElementById('album-status');
             badge.textContent = state.trangThai;
@@ -265,16 +288,19 @@
             if (importSummary) importSummary.textContent = `Nhập ảnh: ${state.nhapThanhCong} thành công · ${state.nhapLoi} lỗi · ${state.nhapCho} đang chờ (trong số ảnh đã đọc từ Drive)`;
             failures = 0;
             feedback.textContent = state.thongBao || (state.dangXuLy ? 'Đang tải ảnh từ Drive. Ảnh sẽ tự hiện khi tải xong.' : 'Đã cập nhật ảnh và tiến trình mới nhất.');
-            if (!state.dangXuLy) { stopped = true; return; }
+            if (!state.dangXuLy) { stopped = true; finished = true; return; }
         } catch {
+            if (stopped || version !== pollGeneration) return;
             failures++;
             feedback.textContent = 'Chưa cập nhật được tiến trình. Thử tải lại trang hoặc đăng nhập lại.';
             if (failures >= 3) { stopped = true; return; }
-        }
-        setTimeout(poll, 1000);
+        } finally { clearTimeout(deadline); if (controller === request) controller = null; }
+        if (version !== pollGeneration) return;
+        later();
     }
     poll();
-    window.addEventListener('pagehide', () => { stopped = true; });
+    window.addEventListener('pagehide', () => { stopped = true; pollGeneration++; clearTimeout(pollTimer); controller?.abort(); });
+    window.addEventListener('pageshow', event => { if (event.persisted && !finished) { stopped = false; failures = 0; later(); } });
 })();
 
 

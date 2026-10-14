@@ -18,7 +18,7 @@
             <article class="managed-photo-card">
                 <div class="photo-tile managed-photo-image" data-photo-id="@photo.Id">
                     @if(active && photo.DuongDanAnhNho!=null){
-                        <img src="@Url.Action("Xem",new{id=photo.Id,nho=true,v=PhotographerUi.PhotoRevision(photo.DuongDanAnhNho)})" alt="@photo.TenTepGoc" loading="@(Model.Anh.IndexOf(photo)<8 ? "eager" : "lazy")" decoding="async">
+                        <img data-photo-src="@Url.Action("Xem",new{id=photo.Id,nho=true,v=PhotographerUi.PhotoRevision(photo.DuongDanAnhNho)})" alt="@photo.TenTepGoc" loading="@(Model.Anh.IndexOf(photo)<8 ? "eager" : "lazy")" width="1200" height="800" decoding="async"><noscript><img src="@Url.Action("Xem",new{id=photo.Id,nho=true,v=PhotographerUi.PhotoRevision(photo.DuongDanAnhNho)})" alt="@photo.TenTepGoc" loading="@(Model.Anh.IndexOf(photo)<8 ? "eager" : "lazy")" decoding="async"></noscript>
                         <a class="photo-open" data-lightbox data-photo-id="@photo.Id" data-photo-name="@photo.TenTepGoc" data-original-url="@Url.Action("Goc",new{id=photo.Id})" data-original-ready="@ready.ToString().ToLowerInvariant()" data-cover-allowed="@ready.ToString().ToLowerInvariant()" href="@Url.Action("Xem",new{id=photo.Id,v=PhotographerUi.PhotoRevision(photo.DuongDanAnhNho)})" aria-label="Xem ảnh @photo.TenTepGoc"></a>
                     }else{
                         <div class="managed-photo-placeholder"><span aria-hidden="true">▧</span><span>@(active ? "Ảnh đang được chuẩn bị" : "Album không còn hiệu lực")</span></div>

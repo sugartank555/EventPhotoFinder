@@ -13,7 +13,7 @@
 <aside class="brand-panel">
 <a asp-controller="Home" asp-action="Index" class="brand-name"><img src="~/images/cdshot-logo.svg" asp-append-version="true" width="42" height="42" alt=""><span>CDShot<small>CHIA SẺ KHOẢNH KHẮC</small></span></a>
 <div class="brand-content"><span class="brand-tag">DÀNH CHO NHỮNG NGƯỜI GIỮ KỶ NIỆM</span><h2>Một khung hình.<br><em>Ngàn kết nối.</em></h2><p>Từ album của bạn đến những người trong ảnh. Chia sẻ nhẹ nhàng, tìm lại dễ dàng.</p>
-<figure class="auth-brand-photo"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&amp;fit=crop&amp;w=900&amp;q=80" alt="Khoảnh khắc hạnh phúc trong ngày cưới" width="900" height="600" decoding="async"><figcaption>Mỗi khoảnh khắc, một câu chuyện. · Ảnh: Unsplash</figcaption></figure>
+<figure class="auth-brand-photo"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&amp;fit=crop&amp;w=900&amp;q=80" alt="Khoảnh khắc hạnh phúc trong ngày cưới" width="900" height="600" loading="lazy" fetchpriority="low" decoding="async"><figcaption>Mỗi khoảnh khắc, một câu chuyện. · Ảnh: Unsplash</figcaption></figure>
 <div class="brand-features"><span>01 / Tạo album</span><span>02 / Chia sẻ liên kết</span><span>03 / Tìm ảnh</span></div></div>
 <p class="brand-copy">© @DateTime.UtcNow.Year CDShot · Mỗi khoảnh khắc, một kết nối.</p>
 </aside>
@@ -22,4 +22,5 @@
 <script src="~/lib/jquery/dist/jquery.min.js"></script><script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script><script src="~/js/tai-khoan.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 <partial name="_AdminChatPresence" />
+<partial name="_PageLifecycle" />
 </body></html>

@@ -10,7 +10,7 @@ namespace EventPhotoFinder.Tests;
 
 public sealed partial class PhotographerTests
 {
-    private async Task<HttpResponseMessage> LoginAccountAsync(string returnUrl, string password = "original-password-123")
+    private async Task<HttpResponseMessage> LoginAccountAsync(string returnUrl, string password = "original-password-123", bool json = false)
     {
         _client.DefaultRequestHeaders.Remove("X-Anonymous");
         _client.DefaultRequestHeaders.Add("X-Anonymous", "true");
@@ -27,8 +27,37 @@ public sealed partial class PhotographerTests
             })
         };
         request.Headers.Add("Cookie", SharedCookies(page));
+        if (json) request.Headers.Accept.ParseAdd("application/json");
         request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1");
         return await _client.SendAsync(request);
+    }
+
+    [Theory]
+    [InlineData("/Photographer/Album?trang=2", "/Photographer/Album?trang=2")]
+    [InlineData("https://outside.example/login", "/Photographer")]
+    public async Task FetchLoginReturnsLocalDestinationAndSetsAuthenticationCookie(string returnUrl, string expected)
+    {
+        var response = await LoginAccountAsync(returnUrl, json: true);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(expected, json.RootElement.GetProperty("redirectUrl").GetString());
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), x => x.StartsWith(".AspNetCore.Cookies="));
+        Assert.True(response.Headers.CacheControl!.NoStore);
+    }
+
+    [Fact]
+    public async Task FetchLoginRejectsInvalidPasswordWithoutReturningCredentialsAndPageIsNotCached()
+    {
+        var response = await LoginAccountAsync("", "wrong-secret-password", true);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        Assert.NotEmpty(json.RootElement.GetProperty("errors").EnumerateArray());
+        Assert.DoesNotContain("wrong-secret-password", body);
+        var page = await _client.GetAsync("/TaiKhoan/DangNhap");
+        Assert.True(page.Headers.CacheControl!.NoStore);
+        Assert.Contains("data-login-form", await page.Content.ReadAsStringAsync());
     }
 
     [Theory]

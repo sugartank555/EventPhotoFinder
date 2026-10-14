@@ -151,7 +151,12 @@
     desktop.addEventListener('change', configureScroll);
     reduced.addEventListener('change', () => { configureScroll(); configureReveals(); });
     window.addEventListener('hashchange', () => { if (lenis) lenis.scrollTo(window.scrollY, { immediate: true }); });
-    window.addEventListener('pagehide', () => { lenis?.destroy(); lenis = null; if (frame) cancelAnimationFrame(frame); });
+    window.addEventListener('pagehide', () => {
+        lenis?.destroy(); lenis = null;
+        if (frame) cancelAnimationFrame(frame); frame = 0;
+        revealObserver?.disconnect(); parallaxObserver?.disconnect(); visiblePhotos.clear();
+        gsap?.killTweensOf([...blocks, ...photos, ...headings.flatMap(heading => [...heading.querySelectorAll('.cd-line-content')])]);
+    });
     window.addEventListener('pageshow', event => { if (event.persisted) { configureScroll(); configureReveals(); } });
     configureScroll();
     configureReveals();

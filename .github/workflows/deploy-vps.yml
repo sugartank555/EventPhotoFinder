@@ -30,6 +30,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
           node EventPhotoFinder.Tests/Client/gallery-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Gallery script tests failed.' }
+          node EventPhotoFinder.Tests/Client/login-lifecycle-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Login lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/page-lifecycle-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Page lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/chat-connection-lifecycle-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Chat connection lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/studio-poll-lifecycle-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Studio polling lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/home-motion-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Home motion lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/selfie-camera-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Selfie camera tests failed.' }
           node EventPhotoFinder.Tests/Client/shared-image-loader-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Shared image loader tests failed.' }
           node EventPhotoFinder.Tests/Client/shared-poll-lifecycle-tests.cjs
