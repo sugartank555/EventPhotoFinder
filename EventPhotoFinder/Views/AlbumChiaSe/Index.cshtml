@@ -15,6 +15,7 @@
         <form id="tim-anh" asp-action="Filter" asp-route-token="@Model.Token" method="post" enctype="multipart/form-data" data-selfie-form class="shared-filter">
             <div class="shared-filter-caption"><strong>Tìm khoảnh khắc của bạn</strong><span>Chọn ảnh một hoặc nhiều người rõ mặt. Kết quả gồm ảnh có ít nhất một người trong ảnh bạn chọn.</span></div>
             <label class="shared-file"><span class="visually-hidden">Chọn ảnh khuôn mặt</span><input type="file" name="selfie" accept="image/jpeg,image/png" class="form-control" required aria-describedby="selfie-help"></label>
+            <partial name="_SelfieCamera" />
             <button class="btn btn-primary">Tìm ảnh của tôi</button>
             <div class="shared-consent"><label><input type="checkbox" name="dongY" value="true" class="form-check-input" required> Tôi có quyền sử dụng ảnh này để tìm ảnh.</label><small id="selfie-help">JPEG/PNG · tối đa 200 MB · ảnh tải lên không được lưu lâu dài</small></div>
         </form>
@@ -49,5 +50,5 @@
 }
 </main><footer class="shared-footer"><span>Chia sẻ khoảnh khắc · CD</span>@if(album!=null){<span>Album lưu đến @album.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy")</span>}</footer>
 <dialog id="photo-viewer" class="photo-viewer" aria-label="Xem ảnh trong album"><div class="viewer-toolbar"><span id="viewer-counter"></span><a id="viewer-download" data-download-allowed="@((album?.ChoPhepTaiAnh==true).ToString().ToLowerInvariant())" class="viewer-download" href="#" hidden="@(album?.ChoPhepTaiAnh!=true)">↓ Tải ảnh gốc</a><button type="button" id="viewer-close" aria-label="Đóng trình xem ảnh">×</button></div><button type="button" id="viewer-prev" class="viewer-arrow previous" aria-label="Ảnh trước">‹</button><div id="viewer-stage" class="viewer-stage"></div><p id="viewer-loading" class="viewer-loading" role="status">Đang tải ảnh…</p><button type="button" id="viewer-next" class="viewer-arrow next" aria-label="Ảnh tiếp theo">›</button><div class="viewer-footer"><span id="viewer-name"></span><span>← → Chuyển ảnh · Esc Đóng</span></div></dialog>
-<script src="~/js/photo-gallery.js" asp-append-version="true"></script><script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
+<script src="~/js/photo-gallery.js" asp-append-version="true"></script><script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/selfie-camera.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
 </body></html>

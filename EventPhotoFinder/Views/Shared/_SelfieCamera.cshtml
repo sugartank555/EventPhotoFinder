@@ -1,0 +1,17 @@
+<div class="selfie-camera-control" data-selfie-camera>
+    <button type="button" class="btn btn-outline-primary" data-camera-open>Chụp selfie</button>
+    <span data-camera-selection role="status"></span>
+    <dialog class="selfie-camera-dialog" aria-label="Chụp ảnh khuôn mặt">
+        <div class="selfie-camera-heading"><strong>Chụp selfie</strong><button type="button" class="btn btn-outline-primary" data-camera-close aria-label="Đóng camera">×</button></div>
+        <p>Đủ sáng, nhìn thẳng, giữ trọn khuôn mặt trong khung.</p>
+        <div class="selfie-camera-stage"><video autoplay muted playsinline aria-label="Camera trước" hidden></video><img alt="Ảnh selfie vừa chụp" hidden></div>
+        <p data-camera-status role="status" aria-live="polite"></p>
+        <div class="selfie-camera-actions">
+            <button type="button" class="btn btn-primary" data-camera-capture disabled>Chụp ảnh</button>
+            <button type="button" class="btn btn-outline-primary" data-camera-retake hidden>Chụp lại</button>
+            <button type="button" class="btn btn-primary" data-camera-use hidden>Dùng ảnh này</button>
+            <button type="button" class="btn btn-outline-primary" data-camera-upload>Chọn ảnh có sẵn</button>
+        </div>
+        <small>Ảnh chỉ được gửi khi bạn bấm lọc và đồng ý sử dụng ảnh.</small>
+    </dialog>
+</div>

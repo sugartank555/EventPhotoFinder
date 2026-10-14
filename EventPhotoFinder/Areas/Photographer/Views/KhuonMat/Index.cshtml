@@ -22,6 +22,7 @@
         <div asp-validation-summary="All" class="validation" role="alert"></div>
         <div class="face-search-row">
             <label class="face-upload"><span>Ảnh khuôn mặt</span><input class="form-control" id="selfie" name="selfie" type="file" accept="image/jpeg,image/png" required aria-describedby="face-upload-help"></label>
+            <partial name="_SelfieCamera" />
             <label class="face-threshold"><span>Ngưỡng khớp</span><input name="Nguong" id="Nguong" value="@Model.Nguong.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)" type="number" min="0.36" max="0.8" step="0.01" class="form-control"></label>
             <button class="btn btn-primary" disabled="@(!Model.ModelSanSang)">Lọc ảnh</button>
         </div>
