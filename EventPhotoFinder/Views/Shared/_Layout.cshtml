@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head><link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cdshot-logo.png" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cdshot-logo.svg" asp-append-version="true">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,25 +7,32 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/EventPhotoFinder.styles.css" asp-append-version="true" />
-</head>
-<body>
+<link rel="stylesheet" href="~/css/cdshot-fonts.css" asp-append-version="true"><link rel="stylesheet" href="~/css/cdshot-theme.css" asp-append-version="true"></head>
+<body class="cd-public">
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index"><img src="~/images/cdshot-logo.svg" asp-append-version="true" width="36" height="36" alt="" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"> CDShot</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+                        aria-expanded="false" aria-label="Mở menu điều hướng">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Quyền riêng tư</a>
                         </li>
                     </ul>
+                    @if (User.Identity?.IsAuthenticated != true)
+                    {
+                        <div class="d-flex align-items-center gap-3 py-2">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="TaiKhoan" asp-action="DangNhap">Đăng nhập</a>
+                            <a class="btn btn-primary" asp-area="" asp-controller="TaiKhoan" asp-action="DangKy">Bắt đầu ngay ↗</a>
+                        </div>
+                    }
                 </div>
             </div>
         </nav>
@@ -38,7 +45,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - CDShot - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - CDShot - <a asp-area="" asp-controller="Home" asp-action="Privacy">Quyền riêng tư</a>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

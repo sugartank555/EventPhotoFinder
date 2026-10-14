@@ -1,0 +1,49 @@
+@model EventPhotoFinder.ViewModels.PublicServicePlansViewModel
+@using System.Globalization
+@{ var culture = CultureInfo.GetCultureInfo("vi-VN"); }
+@if (Model.Plans.Count > 0)
+{
+    <div class="cd-plan-catalog" data-reveal>
+        <table class="cd-plan-table">
+            <caption class="cd-visually-hidden">Các gói dịch vụ đang hoạt động của CDShot</caption>
+            <thead><tr><th scope="col">Gói dịch vụ</th><th scope="col">Album / tháng</th><th scope="col">Ảnh / album</th><th scope="col">Lưu tối đa</th><th scope="col">Tìm khuôn mặt</th><th scope="col">Giá dịch vụ</th></tr></thead>
+            <tbody>
+            @foreach (var plan in Model.Plans)
+            {
+                <tr>
+                    <th scope="row"><strong>@plan.Name</strong>@if (!string.IsNullOrWhiteSpace(plan.Description)) { <p>@plan.Description</p> }</th>
+                    <td data-label="Album / tháng">@plan.AlbumsPerMonth.ToString("N0", culture)</td>
+                    <td data-label="Ảnh / album">@plan.PhotosPerAlbum.ToString("N0", culture)</td>
+                    <td data-label="Lưu tối đa">@plan.StorageDays.ToString("N0", culture) ngày</td>
+                    <td data-label="Tìm khuôn mặt">@(plan.FaceSearch ? "Có hỗ trợ" : "Không hỗ trợ")</td>
+                    <td class="cd-plan-price" data-label="Giá dịch vụ">Liên hệ báo giá</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="cd-plans-empty" data-reveal role="status">
+        <span class="cd-kicker">GÓI DỊCH VỤ CDShot</span>
+        <h3>@(Model.Unavailable ? "Tạm chưa tải được danh sách gói." : "Danh sách gói đang được cập nhật.")</h3>
+        <p class="cd-copy">Liên hệ quản trị viên để được tư vấn hạn mức album, số ảnh, thời gian lưu và tính năng tìm khuôn mặt phù hợp với nhu cầu của bạn.</p>
+        <span class="cd-plan-price">Liên hệ báo giá</span>
+    </div>
+}
+<div class="cd-pricing-bottom">
+    <p class="cd-copy">Gói được quản trị viên cấp hoặc gia hạn sau khi tư vấn.<br>CDShot hiện chưa hỗ trợ thanh toán trực tuyến.</p>
+    @if (User.IsInRole("ThoAnh"))
+    {
+        <a class="cd-button cd-button--dark" asp-area="Photographer" asp-controller="GoiDichVu" asp-action="Index">Xem gói của tôi <span aria-hidden="true">↗</span></a>
+    }
+    else if (User.IsInRole("QuanTriVien"))
+    {
+        <a class="cd-button cd-button--dark" asp-area="Admin" asp-controller="GoiDichVu" asp-action="Index">Quản lý gói dịch vụ <span aria-hidden="true">↗</span></a>
+    }
+    else
+    {
+        <a class="cd-button cd-button--dark" asp-area="" asp-controller="TaiKhoan" asp-action="DangKy">Tạo tài khoản nhiếp ảnh gia <span aria-hidden="true">↗</span></a>
+    }
+</div>

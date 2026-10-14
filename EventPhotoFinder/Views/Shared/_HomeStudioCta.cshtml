@@ -1,0 +1,13 @@
+@model string
+@if (User.IsInRole("ThoAnh"))
+{
+    <a class="cd-button cd-button--light" asp-area="Photographer" asp-controller="Album" asp-action="TaoMoi">Tạo album mới <span aria-hidden="true">↗</span></a>
+}
+else if (User.IsInRole("QuanTriVien"))
+{
+    <a class="cd-button cd-button--light" asp-area="Admin" asp-controller="BangDieuKhien" asp-action="Index">Vào không gian quản trị <span aria-hidden="true">↗</span></a>
+}
+else
+{
+    <a class="cd-button cd-button--light" asp-area="" asp-controller="TaiKhoan" asp-action="DangKy">@Model <span aria-hidden="true">↗</span></a>
+}

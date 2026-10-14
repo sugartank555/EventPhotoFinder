@@ -6,15 +6,15 @@
 <title>@ViewData["Title"] · CDShot</title>
 <link rel="icon" href="~/favicon.ico" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cdshot-logo.svg" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cdshot-logo.png" asp-append-version="true">
 <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"><link rel="stylesheet" href="~/css/tai-khoan.css" asp-append-version="true">
-</head>
-<body>
+<link rel="stylesheet" href="~/css/cdshot-fonts.css" asp-append-version="true"><link rel="stylesheet" href="~/css/cdshot-theme.css" asp-append-version="true"></head>
+<body class="cd-auth">
 <a class="skip-link" href="#auth-content">Đến biểu mẫu</a>
 <div class="auth-shell">
 <aside class="brand-panel">
 <a asp-controller="Home" asp-action="Index" class="brand-name"><img src="~/images/cdshot-logo.svg" asp-append-version="true" width="42" height="42" alt=""><span>CDShot<small>CHIA SẺ KHOẢNH KHẮC</small></span></a>
-<div class="brand-content"><span class="brand-tag">DÀNH CHO NHỮNG NGƯỜI GIỮ KỶ NIỆM</span><h2>Một khung hình.<br>Ngàn kết nối.</h2><p>Từ album của bạn đến những người trong ảnh. Chia sẻ nhẹ nhàng, tìm lại dễ dàng.</p>
-<div class="album-illustration" aria-hidden="true"><div class="album-orbit"></div><div class="album-print print-back"><div class="print-landscape"></div><span>Mỗi khoảnh khắc, một câu chuyện.</span></div><div class="album-print print-front"><div class="print-portrait"><i></i><i></i><i></i></div><span>Những người mình thương.</span></div><div class="album-note"><span>✓</span><div>Khoảnh khắc đã được tìm thấy<small>Một selfie, cả album kỷ niệm.</small></div></div></div>
-<div class="brand-features"><span>01 / Tạo album</span><span>02 / Chia sẻ link</span><span>03 / Tìm ảnh</span></div></div>
+<div class="brand-content"><span class="brand-tag">DÀNH CHO NHỮNG NGƯỜI GIỮ KỶ NIỆM</span><h2>Một khung hình.<br><em>Ngàn kết nối.</em></h2><p>Từ album của bạn đến những người trong ảnh. Chia sẻ nhẹ nhàng, tìm lại dễ dàng.</p>
+<figure class="auth-brand-photo"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&amp;fit=crop&amp;w=900&amp;q=80" alt="Khoảnh khắc hạnh phúc trong ngày cưới" width="900" height="600" decoding="async"><figcaption>Mỗi khoảnh khắc, một câu chuyện. · Ảnh: Unsplash</figcaption></figure>
+<div class="brand-features"><span>01 / Tạo album</span><span>02 / Chia sẻ liên kết</span><span>03 / Tìm ảnh</span></div></div>
 <p class="brand-copy">© @DateTime.UtcNow.Year CDShot · Mỗi khoảnh khắc, một kết nối.</p>
 </aside>
 <main class="form-panel" id="auth-content"><div class="form-top"><a asp-controller="Home" asp-action="Index">← Về trang chủ</a><span>Không gian studio</span></div><div class="form-content">@RenderBody()</div><p class="form-bottom">@(registering ? "Bắt đầu hành trình lưu giữ những khoảnh khắc." : "Album của bạn. Kỷ niệm của mọi người.")</p></main>
