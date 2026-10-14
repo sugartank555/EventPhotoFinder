@@ -13,7 +13,7 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
 {
     [HttpGet] public async Task<IActionResult> Index(string? timKiem, TrangThaiAlbum? trangThai, int trang = 1, CancellationToken ct = default)
     {
-        var query = Db.Albums.AsNoTracking().Where(x => x.StudioId == StudioId);
+        var query = Db.Albums.AsNoTracking().Where(x => x.StudioId == StudioId && x.TrangThai != TrangThaiAlbum.DangXoa);
         timKiem = timKiem?.Trim();
         if (!string.IsNullOrEmpty(timKiem)) query = query.Where(x => x.TenAlbum.Contains(timKiem));
         if (trangThai.HasValue) query = query.Where(x => x.TrangThai == trangThai.Value);

@@ -9,6 +9,18 @@ using Xunit;
 namespace EventPhotoFinder.Tests;
 public sealed class R2StorageTests
 {
+    [Fact] public async Task ConfiguredButDisabledR2DoesNotPretendToFinishCloudDeletion()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"epf-r2-test-"+Guid.NewGuid().ToString("N"));
+        using var remote=new R2PhotoStore(Microsoft.Extensions.Options.Options.Create(new R2Options{Enabled=false,AccountId=new string('a',32)}));
+        var storage=new PrivatePhotoStorage(new TestEnvironment{ContentRootPath=root},Microsoft.Extensions.Options.Options.Create(new PhotographerOptions()),NullLogger<PrivatePhotoStorage>.Instance,remote);
+        try {
+            await storage.WriteAsync("albums/7/original.jpg",new byte[]{1},default);
+            await Assert.ThrowsAsync<IOException>(()=>storage.DeleteAlbumAsync(7,default));
+            Assert.True(File.Exists(storage.Resolve("albums/7/original.jpg")));
+        }
+        finally{if(Directory.Exists(root))Directory.Delete(root,true);}
+    }
     [Fact] public async Task ConcurrentReadersDownloadOneRemoteObject()
     {
         var root=Path.Combine(Path.GetTempPath(),"epf-r2-test-"+Guid.NewGuid().ToString("N"));
@@ -57,6 +69,7 @@ public sealed class R2StorageTests
     }
     private sealed class FakeRemote:IRemotePhotoStore
     {
+        public Task DeleteAlbumAsync(int albumId,CancellationToken ct){if(Fail)throw new IOException("Test failure");foreach(var key in Objects.Keys.Where(k=>k.StartsWith($"albums/{albumId}/",StringComparison.Ordinal)).ToArray())Objects.Remove(key);return Task.CompletedTask;}
         public bool Enabled=>true;public bool Fail;public int Downloads;public Dictionary<string,byte[]> Objects=new();
         public async Task UploadAsync(string key,string path,CancellationToken ct){if(Fail)throw new IOException("Test failure");Objects[key]=await File.ReadAllBytesAsync(path,ct);}
         public async Task<bool> DownloadAsync(string key,string path,CancellationToken ct){Downloads++;await Task.Delay(20,ct);if(!Objects.TryGetValue(key,out var bytes))return false;Directory.CreateDirectory(Path.GetDirectoryName(path)!);await File.WriteAllBytesAsync(path,bytes,ct);return true;}

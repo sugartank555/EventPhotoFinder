@@ -46,6 +46,8 @@ builder.Services.AddScoped<DriveImportService>();
 builder.Services.AddScoped<DriveOriginalService>();
 builder.Services.AddScoped<DisplayPhotoService>();
 builder.Services.AddHostedService<DriveImportWorker>();
+builder.Services.AddScoped<AlbumCleanupService>();
+builder.Services.AddHostedService<AlbumCleanupWorker>();
 builder.Services.Configure<FaceRecognitionOptions>(builder.Configuration.GetSection("FaceRecognition"));
 builder.Services.AddSingleton<IFaceEngine, OpenCvFaceEngine>();
 builder.Services.AddScoped<FaceIndexService>();

@@ -18,7 +18,7 @@ public abstract class CoSoThoAnhController(UngDungDbContext db) : Controller
     protected Studio StudioHienTai { get; private set; } = null!;
     protected int StudioId => StudioHienTai.Id;
     protected int MaNguoiDung => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : -1;
-    protected Task<Album?> LayAlbumAsync(int id, CancellationToken ct) => Db.Albums.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.StudioId == StudioId, ct);
+    protected Task<Album?> LayAlbumAsync(int id, CancellationToken ct) => Db.Albums.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.StudioId == StudioId && x.TrangThai != TrangThaiAlbum.DangXoa, ct);
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         Response.Headers.CacheControl = "no-store";

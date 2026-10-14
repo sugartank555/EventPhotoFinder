@@ -92,11 +92,13 @@ public sealed partial class PhotographerTests : IAsyncLifetime
     }
     public sealed class TestRemotePhotos:IRemotePhotoStore
     {
+        public Dictionary<string,byte[]> Objects=new();public bool FailCleanup;public int CleanupCalls;
+        public Task DeleteAlbumAsync(int albumId,CancellationToken ct){CleanupCalls++;if(FailCleanup)throw new IOException("Test cleanup failure");foreach(var key in Objects.Keys.Where(k=>k.StartsWith($"albums/{albumId}/",StringComparison.Ordinal)).ToArray())Objects.Remove(key);return Task.CompletedTask;}
         public bool Enabled{get;set;}public int Calls;
-        public Task UploadAsync(string key,string path,CancellationToken ct)=>Task.CompletedTask;
+        public async Task UploadAsync(string key,string path,CancellationToken ct){Objects[key]=await File.ReadAllBytesAsync(path,ct);}
         public Task<bool> DownloadAsync(string key,string path,CancellationToken ct)=>Task.FromResult(false);
         public Task<string?> GetUrlAsync(string key,string? name,CancellationToken ct){Calls++;return Task.FromResult<string?>("https://r2.example/private-image");}
-        public Task DeleteAsync(string key,CancellationToken ct)=>Task.CompletedTask;
+        public Task DeleteAsync(string key,CancellationToken ct){Objects.Remove(key);return Task.CompletedTask;}
     }
     [Theory]
     [InlineData(1)]

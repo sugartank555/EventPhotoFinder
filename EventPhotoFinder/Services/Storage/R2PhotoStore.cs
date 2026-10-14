@@ -20,10 +20,12 @@ public sealed class R2Options
 public interface IRemotePhotoStore
 {
     bool Enabled {get;}
+    bool RequiresRemoteCleanup => Enabled;
     Task UploadAsync(string relative,string localPath,CancellationToken ct);
     Task<bool> DownloadAsync(string relative,string localPath,CancellationToken ct);
     Task<string?> GetUrlAsync(string relative,string? downloadName,CancellationToken ct);
     Task DeleteAsync(string relative,CancellationToken ct);
+    Task DeleteAlbumAsync(int albumId,CancellationToken ct);
 }
 public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
 {
@@ -31,11 +33,13 @@ public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
     private readonly MemoryCache _knownObjects=new(new MemoryCacheOptions{SizeLimit=3000});
     private readonly SemaphoreSlim[] metadataGates=Enumerable.Range(0,64).Select(_=>new SemaphoreSlim(1)).ToArray();
     public bool Enabled=>_options.Enabled;
-    public R2PhotoStore(IOptions<R2Options> options)
+    public bool RequiresRemoteCleanup=>Enabled || !string.IsNullOrWhiteSpace(_options.AccountId);
+    public R2PhotoStore(IOptions<R2Options> options) : this(options,null) { }
+    public R2PhotoStore(IOptions<R2Options> options,IAmazonS3? client)
     {
         _options=options.Value;if(!Enabled)return;
         if(!Regex.IsMatch(_options.AccountId,"^[a-fA-F0-9]{32}$") || !Regex.IsMatch(_options.BucketName,"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$") || string.IsNullOrWhiteSpace(_options.AccessKeyId)||string.IsNullOrWhiteSpace(_options.SecretAccessKey))throw new InvalidOperationException("Cấu hình R2 chưa đủ AccountId, BucketName, AccessKeyId và SecretAccessKey.");
-        _client=new AmazonS3Client(new BasicAWSCredentials(_options.AccessKeyId,_options.SecretAccessKey),new AmazonS3Config {
+        _client=client ?? new AmazonS3Client(new BasicAWSCredentials(_options.AccessKeyId,_options.SecretAccessKey),new AmazonS3Config {
             ServiceURL=$"https://{_options.AccountId}.r2.cloudflarestorage.com",ForcePathStyle=true,AuthenticationRegion="auto",
             RequestChecksumCalculation=RequestChecksumCalculation.WHEN_REQUIRED,ResponseChecksumValidation=ResponseChecksumValidation.WHEN_REQUIRED,Timeout=TimeSpan.FromMinutes(5),MaxErrorRetry=2
         });
@@ -103,6 +107,24 @@ public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
         return await _client!.GetPreSignedURLAsync(request);
     }
     private void Remember(string key)=>_knownObjects.Set(key,true,new MemoryCacheEntryOptions{Size=1,AbsoluteExpirationRelativeToNow=TimeSpan.FromSeconds(60)});
+    public async Task DeleteAlbumAsync(int albumId,CancellationToken ct)
+    {
+        if(albumId<=0)throw new ArgumentOutOfRangeException(nameof(albumId));
+        if(!Enabled)return;
+        var marker=ObjectKey($"albums/{albumId}/cleanup-marker.jpg");
+        var prefix=marker[..(marker.LastIndexOf('/')+1)];
+        while(true) {
+            ct.ThrowIfCancellationRequested();
+            var page=await _client!.ListObjectsV2Async(new ListObjectsV2Request{BucketName=_options.BucketName,Prefix=prefix,MaxKeys=1000},ct);
+            var objects=page.S3Objects ?? new List<S3Object>();
+            if(objects.Count==0){if(page.IsTruncated==true)throw new IOException("Danh sách R2 chưa đầy đủ.");return;}
+            if(objects.Any(x=>!x.Key.StartsWith(prefix,StringComparison.Ordinal)))throw new IOException("R2 trả về object ngoài phạm vi album.");
+            var result=await _client.DeleteObjectsAsync(new DeleteObjectsRequest{BucketName=_options.BucketName,Quiet=true,Objects=objects.Select(x=>new KeyVersion{Key=x.Key}).ToList()},ct);
+            foreach(var item in objects)_knownObjects.Remove(item.Key);
+            if(result.DeleteErrors?.Count>0)throw new IOException("R2 chưa xóa được tất cả object của album. Hệ thống sẽ thử lại.");
+            // Re-list the first page after deletion: includes orphan/cache objects, without skipping shifted pages.
+        }
+    }
     public async Task DeleteAsync(string relative,CancellationToken ct){if(Enabled){var key=ObjectKey(relative);_knownObjects.Remove(key);await _client!.DeleteObjectAsync(new DeleteObjectRequest{BucketName=_options.BucketName,Key=key},ct);}}
     public static string Mime(string path)=>Path.GetExtension(path).ToLowerInvariant() switch{".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".webp"=>"image/webp",_=>throw new InvalidOperationException("Loại ảnh không hỗ trợ.")};
     public void Dispose(){_knownObjects.Dispose();_client?.Dispose();}

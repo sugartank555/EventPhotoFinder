@@ -9,11 +9,11 @@ public class BangDieuKhienController(UngDungDbContext db, PhotographerAlbumServi
 {
     [HttpGet] public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var query = Db.Albums.AsNoTracking().Where(x => x.StudioId == StudioId);
+        var query = Db.Albums.AsNoTracking().Where(x => x.StudioId == StudioId && x.TrangThai != TrangThaiAlbum.DangXoa);
         return View(new BangDieuKhienVM {
             TenStudio = StudioHienTai.TenStudio,
             TongAlbum = await query.CountAsync(ct),
-            TongAnh = await Db.HinhAnhs.CountAsync(x => x.Album.StudioId == StudioId && x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh, ct),
+            TongAnh = await Db.HinhAnhs.CountAsync(x => x.Album.StudioId == StudioId && x.Album.TrangThai != TrangThaiAlbum.DangXoa && x.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh, ct),
             AlbumSanSang = await query.CountAsync(x => x.NgayHetHan > DateTime.UtcNow && (x.TrangThai == TrangThaiAlbum.SanSang || x.TrangThai == TrangThaiAlbum.SanSangMotPhan), ct),
             JobLoi = await Db.CongViecNens.CountAsync(x => x.Album.StudioId == StudioId && x.TrangThai == TrangThaiCongViec.ThatBai, ct),
             AlbumThangNay = await albums.MonthlyCountAsync(StudioId, ct),

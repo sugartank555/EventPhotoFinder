@@ -41,3 +41,9 @@ dotnet run --project tools/R2Migration/R2Migration.csproj -r win-x64 --self-cont
 Thêm `--check` để chỉ chạy kiểm tra kết nối bằng ảnh mẫu và xóa mẫu sau kiểm tra. Kết quả migration lưu `App_Data/r2-migration.json`. Trong phiên tích hợp, đã chuyển 105 ảnh (~799.5 MB), xác nhận kích thước/checksum metadata, giữ các bản local. Không xóa bản local hàng loạt tự động. Có thể chạy lại tool để đồng bộ lại các file được tạo sau lần chuyển đầu.
 
 Nguồn tương thích SDK: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-net/
+
+## Dọn dữ liệu khi xóa album
+
+Worker dọn album xóa toàn bộ object dưới `eventphotofinder/albums/{albumId}/` (thay `eventphotofinder` bằng `R2:KeyPrefix` đang cấu hình), gồm cả bản gốc, biến thể/cache và object không còn tham chiếu trong database. Mỗi batch tối đa 1.000 key; kiểm tra lỗi từng object và list lại đến khi prefix trống. Không xóa bucket, không đụng logo/model hoặc album khác. Album 7 không khớp prefix album 70 vì có dấu `/` sau ID. Cần token R2 có quyền List và Delete; lỗi sẽ giữ job để retry, không báo đã hoàn tất.
+
+Dữ liệu được dọn trong nền khi ứng dụng chạy bản mới, có lượt quét lại sau 15 phút để bắt request cũ còn đang truyền. Album ẩn/ngừng truy cập ngay khi người dùng xác nhận xóa. Chưa thực hiện xóa trên R2 thật trong phiên phát triển; chỉ kiểm chứng qua client/storage giả. Không cần public bucket hoặc thay secrets.

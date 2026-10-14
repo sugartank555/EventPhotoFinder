@@ -2,6 +2,9 @@ using EventPhotoFinder.Services.Storage;
 using EventPhotoFinder.Options;
 using Microsoft.Extensions.Options;
 using SkiaSharp;
+using EventPhotoFinder.Data;
+using EventPhotoFinder.Models.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace EventPhotoFinder.Services.Photographer;
 public sealed class PrivatePhotoStorage
@@ -10,16 +13,17 @@ public sealed class PrivatePhotoStorage
     private static readonly SemaphoreSlim[] Downloads = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
     private readonly string _root;
     private readonly IRemotePhotoStore? _remote;
+    private readonly IServiceScopeFactory? _scopes;
     public bool RemoteEnabled => _remote?.Enabled == true;
     public string RootPath => _root;
     private readonly ILogger<PrivatePhotoStorage> _logger;
-    public PrivatePhotoStorage(IWebHostEnvironment environment, IOptions<PhotographerOptions> options, ILogger<PrivatePhotoStorage> logger, IRemotePhotoStore? remote = null)
+    public PrivatePhotoStorage(IWebHostEnvironment environment, IOptions<PhotographerOptions> options, ILogger<PrivatePhotoStorage> logger, IRemotePhotoStore? remote = null,IServiceScopeFactory? scopes = null)
     {
         _root = Path.GetFullPath(options.Value.DataRoot, environment.ContentRootPath);
         var publicRoot = Path.GetFullPath(string.IsNullOrWhiteSpace(environment.WebRootPath) ? Path.Combine(environment.ContentRootPath, "wwwroot") : environment.WebRootPath);
         if (_root.Equals(publicRoot, StringComparison.OrdinalIgnoreCase) || _root.StartsWith(publicRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Photographer:DataRoot phải nằm ngoài wwwroot.");
-        _logger = logger; _remote = remote;
+        _logger = logger; _remote = remote; _scopes=scopes;
     }
     public string? Resolve(string? relativePath)
     {
@@ -35,11 +39,19 @@ public sealed class PrivatePhotoStorage
     }
     public async Task WriteAsync(string relative,byte[] bytes,CancellationToken ct)
     {
+        await RequireWritableAlbumAsync(relative,ct);
         using var measurement = EventPhotoFinder.Services.GoogleDrive.PhotoPipelineMetrics.Measure("storage.write");
         var path=Resolve(relative) ?? throw new IOException("Đường dẫn ảnh không hợp lệ.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try {await File.WriteAllBytesAsync(temp,bytes,ct);if(RemoteEnabled)await _remote!.UploadAsync(relative,temp,ct);File.Move(temp,path,true);}
+        try {
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromMinutes(4));
+            await File.WriteAllBytesAsync(temp,bytes,deadline.Token);
+            if(RemoteEnabled)await _remote!.UploadAsync(relative,temp,deadline.Token);
+            try {await RequireWritableAlbumAsync(relative,deadline.Token);}
+            catch {if(RemoteEnabled)await _remote!.DeleteAsync(relative,ct);throw;}
+            File.Move(temp,path,true);
+        }
         finally {if(File.Exists(temp))File.Delete(temp);}
     }
     public async Task<string?> GetLocalPathAsync(string? relative,CancellationToken ct)
@@ -51,7 +63,12 @@ public sealed class PrivatePhotoStorage
         if (!await gate.WaitAsync(TimeSpan.FromSeconds(30), ct)) throw new IOException("Ảnh đang được tải. Vui lòng thử lại.");
         try {
             if (File.Exists(path)) return path;
-            return await _remote!.DownloadAsync(relative!,path,ct) ? path : null;
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromMinutes(4));
+            await RequireWritableAlbumAsync(relative!,deadline.Token);
+            if(!await _remote!.DownloadAsync(relative!,path,deadline.Token))return null;
+            try {await RequireWritableAlbumAsync(relative!,deadline.Token);}
+            catch {File.Delete(path);throw;}
+            return path;
         }
         finally { gate.Release(); }
     }
@@ -61,6 +78,31 @@ public sealed class PrivatePhotoStorage
         var url=await _remote!.GetUrlAsync(relative!,downloadName,ct);
         if(url==null && File.Exists(path)){await _remote.UploadAsync(relative!,path,ct);url=await _remote.GetUrlAsync(relative!,downloadName,ct);}
         return url;
+    }
+    private async Task RequireWritableAlbumAsync(string relative,CancellationToken ct)
+    {
+        if(_scopes==null || !relative.StartsWith("albums/",StringComparison.Ordinal))return;
+        var parts=relative.Split('/');if(parts.Length<3 || !int.TryParse(parts[1],out var albumId) || albumId<=0)throw new IOException("Đường dẫn album không hợp lệ.");
+        using var scope=_scopes.CreateScope();var db=scope.ServiceProvider.GetRequiredService<UngDungDbContext>();
+        if(!await db.Albums.AsNoTracking().AnyAsync(a=>a.Id==albumId && a.TrangThai!=TrangThaiAlbum.DangXoa && a.TrangThai!=TrangThaiAlbum.HetHan && a.NgayHetHan>DateTime.UtcNow,ct))
+            throw new IOException("Album đã bị xóa hoặc hết hạn, không thể ghi thêm ảnh.");
+    }
+    public async Task DeleteAlbumAsync(int albumId,CancellationToken ct)
+    {
+        if(albumId<=0)throw new ArgumentOutOfRangeException(nameof(albumId));
+        if(_remote?.RequiresRemoteCleanup==true && !RemoteEnabled)throw new IOException("R2 đang tắt. Bật lại R2 để dọn dữ liệu album trên cloud.");
+        // Prefix deletion covers original, thumbnail, preview, display and unreferenced partial uploads.
+        if(RemoteEnabled)await _remote!.DeleteAlbumAsync(albumId,ct);
+        var directory=Resolve($"albums/{albumId}") ?? throw new IOException("Thư mục album không hợp lệ.");
+        if(Directory.Exists(directory)) {
+            var pending=new Stack<string>();pending.Push(directory);
+            while(pending.TryPop(out var current))foreach(var entry in Directory.EnumerateFileSystemEntries(current)) {
+                ct.ThrowIfCancellationRequested();var attributes=File.GetAttributes(entry);
+                if((attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("Không dọn thư mục album có liên kết filesystem.");
+                if((attributes&FileAttributes.Directory)!=0)pending.Push(entry);
+            }
+            Directory.Delete(directory,true);
+        }
     }
     public async Task DeleteAsync(string? relative,CancellationToken ct=default)
     {
