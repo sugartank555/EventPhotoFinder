@@ -13,6 +13,7 @@ public class UngDungDbContext : DbContext
     }
 
     public DbSet<NguoiDung> NguoiDungs => Set<NguoiDung>();
+    public DbSet<TinNhanChat> TinNhanChats => Set<TinNhanChat>();
     public DbSet<Studio> Studios => Set<Studio>();
     public DbSet<GoiDichVu> GoiDichVus => Set<GoiDichVu>();
     public DbSet<DangKyGoi> DangKyGois => Set<DangKyGoi>();
@@ -24,6 +25,14 @@ public class UngDungDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<TinNhanChat>(chat =>
+        {
+            chat.ToTable("TinNhanChat");
+            chat.HasOne(x => x.ThoAnh).WithMany().HasForeignKey(x => x.ThoAnhId).OnDelete(DeleteBehavior.Restrict);
+            chat.HasOne(x => x.NguoiGui).WithMany().HasForeignKey(x => x.NguoiGuiId).OnDelete(DeleteBehavior.Restrict);
+            chat.HasIndex(x => new { x.ThoAnhId, x.Id });
+            chat.HasIndex(x => new { x.NguoiGuiId, x.MaYeuCau }).IsUnique();
+        });
 
         // Đặt tên bảng trong SQL Server
         modelBuilder.Entity<NguoiDung>().ToTable("NguoiDung");

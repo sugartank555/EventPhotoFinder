@@ -25,6 +25,9 @@ if(!string.IsNullOrWhiteSpace(keyDirectory)){
 // 1. CẤU HÌNH MVC
 // ========================================
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 16 * 1024);
+builder.Services.AddScoped<EventPhotoFinder.Services.Chat.ChatService>();
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, EventPhotoFinder.Services.Chat.ChatUserIdProvider>();
 builder.Services.Configure<PhotographerOptions>(builder.Configuration.GetSection("Photographer"));
 builder.Services.AddScoped<PhotographerAlbumService>();
 builder.Services.AddScoped<ShareLinkService>();
@@ -141,6 +144,28 @@ app.UseAuthentication();
 
 // Kiểm tra quyền truy cập
 app.UseAuthorization();
+
+// Cookie-authenticated chat is restricted to this site's browser origin.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/hubs/chat"))
+    {
+        var origin = context.Request.Headers.Origin.ToString();
+        if (!string.IsNullOrEmpty(origin) && (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Authority, context.Request.Host.Value, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(uri.Scheme, context.Request.Scheme, StringComparison.OrdinalIgnoreCase)))
+        { context.Response.StatusCode = 403; return; }
+        if (context.Request.Path.Value?.EndsWith("/negotiate", StringComparison.OrdinalIgnoreCase) == true &&
+            HttpMethods.IsPost(context.Request.Method) && context.User.Identity?.IsAuthenticated == true)
+        {
+            try { await context.RequestServices.GetRequiredService<Microsoft.AspNetCore.Antiforgery.IAntiforgery>().ValidateRequestAsync(context); }
+            catch (Microsoft.AspNetCore.Antiforgery.AntiforgeryValidationException)
+            { context.Response.StatusCode = 400; return; }
+        }
+    }
+    await next();
+});
+app.MapHub<EventPhotoFinder.Hubs.ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
 
 // ========================================
 // 8. ROUTING CHO AREAS

@@ -1,0 +1,139 @@
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using EventPhotoFinder.Data;
+using EventPhotoFinder.Hubs;
+using EventPhotoFinder.Models;
+using EventPhotoFinder.Models.Enums;
+using EventPhotoFinder.Services.Chat;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace EventPhotoFinder.Tests;
+
+public sealed class ChatSocketTests
+{
+    [Fact]
+    public async Task WebSocketDeliversInBothDirectionsAndKeepsOtherPhotographerIsolated()
+    {
+        await using var database = new SqliteConnection("Data Source=:memory:");
+        await database.OpenAsync();
+        using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
+        {
+            services.AddDbContext<UngDungDbContext>(o => o.UseSqlite(database));
+            services.AddScoped<ChatService>(); services.AddSignalR();
+            services.AddSingleton<IUserIdProvider, ChatUserIdProvider>();
+            services.AddControllersWithViews().AddApplicationPart(typeof(ChatHub).Assembly);
+            services.AddAuthentication("ChatTest").AddScheme<AuthenticationSchemeOptions, ChatAuthHandler>("ChatTest", _ => { });
+            services.AddAuthorization(options =>
+            {
+                options.AddPolicy("ChiThoAnh", p => p.RequireRole("ThoAnh"));
+                options.AddPolicy("ChiQuanTriVien", p => p.RequireRole("QuanTriVien"));
+            });
+        }).Configure(app =>
+        {
+            app.UseRouting(); app.UseAuthentication(); app.UseAuthorization();
+            app.UseEndpoints(endpoints =>
+            {
+                endpoints.MapHub<ChatHub>("/hubs/chat");
+                endpoints.MapControllerRoute("areas", "{area:exists}/{controller=BangDieuKhien}/{action=Index}/{id?}");
+            });
+        }));
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UngDungDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.NguoiDungs.AddRange(new NguoiDung { Id = 1, HoTen = "A", Email = "a@test.test" },
+                new NguoiDung { Id = 2, HoTen = "B", Email = "b@test.test" },
+                new NguoiDung { Id = 3, HoTen = "Admin", Email = "admin@test.test", VaiTro = VaiTroNguoiDung.QuanTriVien });
+            await db.SaveChangesAsync();
+        }
+        using var http = server.CreateClient();
+        var photographerPage = await http.GetStringAsync("/Photographer/Chat?user=1");
+        Assert.Contains("data-admin=\"false\"", photographerPage);
+        Assert.Contains("__RequestVerificationToken", photographerPage);
+        Assert.Contains("/lib/signalr/signalr.min.js", photographerPage);
+        var adminPage = await http.GetStringAsync("/Admin/Chat?user=3");
+        Assert.Contains("data-admin=\"true\"", adminPage);
+        Assert.Contains("chat-conversations", adminPage);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.GetAsync("/Admin/Chat?user=1")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await http.GetAsync("/Photographer/Chat")).StatusCode);
+        using var a = await Connect(server, 1);
+        using var b = await Connect(server, 2);
+        using var admin = await Connect(server, 3);
+        await a.Send(new { type = 1, invocationId = "send-a", target = "Send", arguments = new object[] { 1, "Xin chào", Guid.NewGuid() } });
+        Assert.Equal("Xin chào", (await a.Next()).GetProperty("arguments")[0].GetProperty("noiDung").GetString());
+        Assert.Equal("send-a", (await a.Next()).GetProperty("invocationId").GetString());
+        Assert.Equal("MessageReceived", (await admin.Next()).GetProperty("target").GetString());
+        await admin.Send(new { type = 1, invocationId = "reply", target = "Send", arguments = new object[] { 1, "Chào bạn", Guid.NewGuid() } });
+        var reply = (await a.Next()).GetProperty("arguments")[0];
+        Assert.True(reply.GetProperty("tuQuanTriVien").GetBoolean());
+        Assert.Equal("Chào bạn", reply.GetProperty("noiDung").GetString());
+        await admin.Next(); await admin.Next();
+        // If B received either private broadcast, it would arrive before this completion.
+        await b.Send(new { type = 1, invocationId = "history-b", target = "History", arguments = new object?[] { 2, null } });
+        var empty = await b.Next();
+        Assert.Equal("history-b", empty.GetProperty("invocationId").GetString());
+        Assert.Equal(0, empty.GetProperty("result").GetArrayLength());
+        await b.Send(new { type = 1, invocationId = "forbidden", target = "History", arguments = new object?[] { 1, null } });
+        Assert.Contains("không có quyền", (await b.Next()).GetProperty("error").GetString());
+        using var scope2 = server.Services.CreateScope();
+        Assert.Equal(2, await scope2.ServiceProvider.GetRequiredService<UngDungDbContext>().TinNhanChats.CountAsync());
+    }
+
+    private static async Task<SocketFrames> Connect(TestServer server, int user)
+    {
+        var socket = await server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/hubs/chat?user={user}"), default);
+        var frames = new SocketFrames(socket);
+        await frames.Send(new { protocol = "json", version = 1 });
+        Assert.Equal("{}", (await frames.Next()).GetRawText());
+        return frames;
+    }
+
+    private sealed class SocketFrames(WebSocket socket) : IDisposable
+    {
+        private string buffered = "";
+        public Task Send(object payload) => socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload) + '\u001e')), WebSocketMessageType.Text, true, CancellationToken.None);
+        public async Task<JsonElement> Next()
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (true)
+            {
+                var split = buffered.IndexOf('\u001e');
+                if (split >= 0)
+                {
+                    var raw = buffered[..split]; buffered = buffered[(split + 1)..];
+                    using var json = JsonDocument.Parse(raw);
+                    var frame = json.RootElement.Clone();
+                    if (frame.TryGetProperty("type", out var type) && type.GetInt32() == 6) continue;
+                    return frame;
+                }
+                var bytes = new byte[16384];
+                var read = await socket.ReceiveAsync(new ArraySegment<byte>(bytes), timeout.Token);
+                Assert.NotEqual(WebSocketMessageType.Close, read.MessageType);
+                buffered += Encoding.UTF8.GetString(bytes, 0, read.Count);
+            }
+        }
+        public void Dispose() { socket.Abort(); socket.Dispose(); }
+    }
+
+    private sealed class ChatAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (!int.TryParse(Request.Query["user"], out var user)) return Task.FromResult(AuthenticateResult.NoResult());
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(ChatTests.Principal(user, user == 3 ? "QuanTriVien" : "ThoAnh"), "ChatTest")));
+        }
+    }
+}

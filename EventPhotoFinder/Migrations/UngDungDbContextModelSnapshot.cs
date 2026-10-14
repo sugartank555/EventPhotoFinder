@@ -482,6 +482,44 @@ namespace EventPhotoFinder.Migrations
                     b.ToTable("Studio", (string)null);
                 });
 
+            modelBuilder.Entity("EventPhotoFinder.Models.TinNhanChat", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("MaYeuCau")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("NgayGui")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("NguoiGuiId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("ThoAnhId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TuQuanTriVien")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NguoiGuiId", "MaYeuCau")
+                        .IsUnique();
+
+                    b.HasIndex("ThoAnhId", "Id");
+
+                    b.ToTable("TinNhanChat", (string)null);
+                });
+
             modelBuilder.Entity("EventPhotoFinder.Models.Album", b =>
                 {
                     b.HasOne("EventPhotoFinder.Models.HinhAnh", "AnhBia")
@@ -568,6 +606,25 @@ namespace EventPhotoFinder.Migrations
                         .IsRequired();
 
                     b.Navigation("NguoiDung");
+                });
+
+            modelBuilder.Entity("EventPhotoFinder.Models.TinNhanChat", b =>
+                {
+                    b.HasOne("EventPhotoFinder.Models.NguoiDung", "NguoiGui")
+                        .WithMany()
+                        .HasForeignKey("NguoiGuiId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventPhotoFinder.Models.NguoiDung", "ThoAnh")
+                        .WithMany()
+                        .HasForeignKey("ThoAnhId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("NguoiGui");
+
+                    b.Navigation("ThoAnh");
                 });
 
             modelBuilder.Entity("EventPhotoFinder.Models.Album", b =>

@@ -1,0 +1,28 @@
+@using System.Security.Claims
+@{
+    var isAdmin = User.IsInRole("QuanTriVien");
+}
+<link rel="stylesheet" href="~/css/chat.css" asp-append-version="true">
+<section class="chat-workspace" data-chat data-admin="@isAdmin.ToString().ToLowerInvariant()" data-user-id="@User.FindFirstValue(ClaimTypes.NameIdentifier)" data-hub-url="@Url.Content("~/hubs/chat")" aria-label="Tin nhắn hỗ trợ">
+    @Html.AntiForgeryToken()
+    @if (isAdmin)
+    {
+        <aside class="chat-inbox">
+            <label for="chat-search">Tìm thợ ảnh</label>
+            <input id="chat-search" type="search" maxlength="150" placeholder="Tên hoặc email" autocomplete="off">
+            <p class="chat-hint">100 tài khoản gần nhất. Tìm kiếm để xem tài khoản khác.</p>
+            <div id="chat-conversations" aria-label="Danh sách thợ ảnh"></div>
+        </aside>
+    }
+    <div class="chat-panel">
+        <header class="chat-heading"><div><h2 id="chat-title">@(isAdmin ? "Chọn thợ ảnh để trò chuyện" : "Hỗ trợ từ quản trị viên")</h2><p>Tin nhắn được lưu để bạn tiếp tục trao đổi bất cứ lúc nào.</p></div><span id="chat-status" role="status">Đang kết nối…</span></header>
+        <button id="chat-older" type="button" class="chat-older" hidden>Xem tin nhắn trước</button>
+        <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-label="Lịch sử tin nhắn"><p class="chat-empty">@(isAdmin ? "Chọn một tài khoản trong hộp thư." : "Đang tải cuộc trò chuyện…")</p></div>
+        <p id="chat-error" class="chat-error" role="alert" hidden></p>
+        <form id="chat-form" class="chat-compose">
+            <label for="chat-content" class="visually-hidden">Nội dung tin nhắn</label>
+            <textarea id="chat-content" rows="3" maxlength="2000" placeholder="Nhập tin nhắn… (Enter để gửi, Shift+Enter để xuống dòng)" disabled></textarea>
+            <div><small>Tối đa 2.000 ký tự</small><button id="chat-send" type="submit" disabled>Gửi tin nhắn ↗</button></div>
+        </form>
+    </div>
+</section>
