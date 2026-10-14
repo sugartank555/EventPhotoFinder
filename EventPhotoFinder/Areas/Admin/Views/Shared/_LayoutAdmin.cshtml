@@ -23,11 +23,11 @@
 }
 <!DOCTYPE html>
 <html lang="vi">
-<head><link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cd-logo.png" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cd-logo.svg" asp-append-version="true">
+<head><link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cdshot-logo.png" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cdshot-logo.svg" asp-append-version="true">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#f6f7f9" />
-    <title>@ViewData["Title"] · Quản trị CD</title>
+    <title>@ViewData["Title"] · Quản trị CDShot</title>
     <link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="~/css/admin.css" rel="stylesheet" asp-append-version="true" />
 </head>
@@ -49,8 +49,8 @@
     </defs></svg>
     <a class="skip-link" href="#admin-content">Đến nội dung chính</a>
     <aside class="admin-sidebar offcanvas offcanvas-start" tabindex="-1" id="admin-sidebar" aria-labelledby="sidebar-title">
-        <div class="sidebar-brand"><a asp-area="Admin" asp-controller="BangDieuKhien" asp-action="Index" id="sidebar-title"><img src="~/images/cd-logo.svg" asp-append-version="true" width="36" height="36" alt="" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><span>CD<span class="brand-light"></span><small>KHÔNG GIAN QUẢN TRỊ</small></span></a><button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#admin-sidebar" aria-label="Đóng điều hướng"></button></div>
-        <div class="workspace-label"><span class="workspace-icon">E</span><div><strong>CD</strong><small>Quản trị nền tảng</small></div><span class="workspace-badge">ADMIN</span></div>
+        <div class="sidebar-brand"><a asp-area="Admin" asp-controller="BangDieuKhien" asp-action="Index" id="sidebar-title"><img src="~/images/cdshot-logo.svg" asp-append-version="true" width="36" height="36" alt="" aria-hidden="true" style="flex-shrink:0;vertical-align:middle"><span>CDShot<span class="brand-light"></span><small>KHÔNG GIAN QUẢN TRỊ</small></span></a><button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#admin-sidebar" aria-label="Đóng điều hướng"></button></div>
+        <div class="workspace-label"><span class="workspace-icon">E</span><div><strong>CDShot</strong><small>Quản trị nền tảng</small></div><span class="workspace-badge">ADMIN</span></div>
         <nav class="sidebar-navigation" aria-label="Quản lý hệ thống"><p class="nav-section-label">KHÔNG GIAN LÀM VIỆC</p>
         @foreach (var item in navigation)
         {
@@ -63,10 +63,10 @@
     <div class="admin-shell">
         <header class="admin-topbar"><div class="topbar-left"><button class="menu-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#admin-sidebar" aria-controls="admin-sidebar" aria-label="Mở điều hướng"><svg class="icon" aria-hidden="true"><use href="#icon-menu" /></svg></button><span class="breadcrumb-home">Không gian quản trị</span><span class="breadcrumb-separator">/</span><strong>@ViewData["Title"]</strong></div><a class="website-link" asp-area="" asp-controller="Home" asp-action="Index">Xem website <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg></a></header>
         <main id="admin-content" class="admin-content">
-            <div class="page-heading"><div><span class="page-eyebrow">QUẢN TRỊ NỀN TẢNG</span><h1>@ViewData["Title"]</h1><p>@(descriptions.GetValueOrDefault(currentController ?? "", "Quản lý thông tin trên nền tảng CD."))</p></div><div class="date-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar" /></svg><span>@vietnamNow.ToString("dd/MM/yyyy")<small>Giờ Việt Nam · UTC+7</small></span></div></div>
+            <div class="page-heading"><div><span class="page-eyebrow">QUẢN TRỊ NỀN TẢNG</span><h1>@ViewData["Title"]</h1><p>@(descriptions.GetValueOrDefault(currentController ?? "", "Quản lý thông tin trên nền tảng CDShot."))</p></div><div class="date-chip"><svg class="icon" aria-hidden="true"><use href="#icon-calendar" /></svg><span>@vietnamNow.ToString("dd/MM/yyyy")<small>Giờ Việt Nam · UTC+7</small></span></div></div>
             @if (TempData["ThongBao"] is string msg) { <div class="alert alert-success" role="status">@msg</div> }
             @RenderBody()
-            <footer class="admin-footer"><span>© @vietnamNow.Year CD</span><span>Không gian dành cho quản trị viên</span></footer>
+            <footer class="admin-footer"><span>© @vietnamNow.Year CDShot</span><span>Không gian dành cho quản trị viên</span></footer>
         </main>
     </div>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
