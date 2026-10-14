@@ -6,6 +6,7 @@ public sealed class SharedAlbumVM
     public string Token{get;set;}="";
     public bool Locked{get;set;}
     public bool FaceReady{get;set;}
+    public bool FaceIndexed{get;set;}
     public bool Filtered{get;set;}
     public string? Error{get;set;}
     public int Total{get;set;}

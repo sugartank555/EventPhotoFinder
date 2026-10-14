@@ -353,12 +353,14 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             services.AddScoped<PhotographerAlbumService>(); services.AddScoped<ShareLinkService>(); services.AddSingleton<PrivatePhotoStorage>();
             services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();
             services.AddSingleton<PhotoResultStore>();
+            services.AddRateLimiter(EventPhotoFinder.Services.AccountRateLimits.Configure);
             services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("visitor-actions",context=>System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("test",_=>new System.Threading.RateLimiting.FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", _ => {}).AddCookie(CookieAuthenticationDefaults.AuthenticationScheme);
             services.AddAuthorization(o => o.AddPolicy("ChiThoAnh", p => p.RequireAuthenticatedUser().RequireRole("ThoAnh")));
         }).Configure(app => {
             app.UseRouting(); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllerRoute("areas", "{area:exists}/{controller=BangDieuKhien}/{action=Index}/{id?}"));
+            app.UseEndpoints(endpoints => endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}"));
         }));
         _client = _server.CreateClient();
         using var scope = _server.Services.CreateScope();

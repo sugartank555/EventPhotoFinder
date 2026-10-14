@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const script = fs.readFileSync(path.resolve(__dirname, '../../EventPhotoFinder/wwwroot/js/gioi-thieu.js'), 'utf8');
-function boot() {
+function boot(hasAlbumForm = true) {
     const document = { activeElement: null };
     function element() {
         const classes = new Set();
@@ -24,7 +24,7 @@ function boot() {
     const cta = element(), entry = element(), navLink = element();
     const selectors = { '[data-home-header]': header, '#main-navigation': menu, '.cd-menu-toggle': toggle,
         '.cd-menu-backdrop': backdrop, main, footer, '[data-album-entry]': form, '#album-error': error, '#mo-album': entry };
-    page.querySelector = selector => selectors[selector];
+    page.querySelector = selector => selector === '[data-album-entry]' && !hasAlbumForm ? null : selectors[selector];
     page.querySelectorAll = () => [cta];
     menu.querySelector = () => navLink;
     menu.contains = target => target === navLink;
@@ -39,6 +39,8 @@ function boot() {
     function open(value) { input.value = value; form.listeners.submit({ preventDefault() {} }); }
     return { open, navigations, error, input, submit, cta, entry, hashes, toggle, backdrop, main, footer, header, document };
 }
+
+assert.doesNotThrow(() => boot(false), 'privacy page shares the home layout without an album form');
 
 for (const [input, expected] of [
     ['a'.repeat(64), '/a/' + 'a'.repeat(64)],

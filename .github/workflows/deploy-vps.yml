@@ -40,6 +40,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Studio polling lifecycle tests failed.' }
           node EventPhotoFinder.Tests/Client/home-motion-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Home motion lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/home-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Homepage and privacy layout tests failed.' }
           node EventPhotoFinder.Tests/Client/selfie-camera-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Selfie camera tests failed.' }
           node EventPhotoFinder.Tests/Client/shared-image-loader-tests.cjs

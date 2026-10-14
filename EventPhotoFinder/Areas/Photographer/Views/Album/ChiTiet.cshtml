@@ -15,7 +15,8 @@
         <div><label for="album-selfie" class="form-label">Chọn selfie JPEG / PNG (tối đa 200 MB)</label><input id="album-selfie" class="form-control" name="selfie" type="file" accept="image/jpeg,image/png" required></div>
         <div><label for="album-threshold" class="form-label">Ngưỡng khớp</label><input id="album-threshold" name="Nguong" type="number" value="0.45" min="0.36" max="0.8" step="0.01" class="form-control"></div>
         <button class="btn btn-primary" type="submit">Lọc ảnh của người này</button>
-        <label class="face-filter-consent"><input type="checkbox" name="DongY" value="true" required> Tôi có quyền sử dụng selfie này để tìm ảnh. Ảnh dùng để tìm không được lưu vào album.</label>
+        <label class="face-filter-consent"><input type="checkbox" name="DongY" value="true" required> Tôi đồng ý xử lý khuôn mặt để tìm ảnh trong album này và có quyền sử dụng ảnh đã chọn. Ảnh dùng để tìm không được thêm vào album.</label>
+        <a asp-area="" asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener">Cách xử lý dữ liệu ảnh</a>
     </form>
 </section>
 }

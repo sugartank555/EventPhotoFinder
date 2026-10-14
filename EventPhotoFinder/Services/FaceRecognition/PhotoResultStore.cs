@@ -19,6 +19,10 @@ public sealed class PhotoResultStore : IDisposable
         return id;
     }
     public T? Read<T>(string? id) where T : class => id != null && id.Length == 64 && id.All(Uri.IsHexDigit) && cache.TryGetValue(id, out object? value) && value is T result ? result : null;
+    public void Remove(string? id)
+    {
+        if (id != null && id.Length == 64 && id.All(Uri.IsHexDigit)) cache.Remove(id);
+    }
     public void Dispose() => cache.Dispose();
 }
 

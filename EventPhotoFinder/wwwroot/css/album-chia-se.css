@@ -4,3 +4,4 @@
 .shared-result-actions{display:flex;align-items:center;gap:14px;flex-shrink:0}.shared-result-actions .btn{padding:8px 14px;font-size:12px;background:white}@media(max-width:767px){.shared-result-actions{flex-direction:column;align-items:flex-end;gap:8px}.shared-result-actions .btn{padding:7px 10px;font-size:11px}}
 
 .shared-filter{grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) auto auto}@media(max-width:900px){.shared-filter{grid-template-columns:1fr auto}.shared-filter-caption,.shared-file{grid-column:1/-1}}
+.shared-result-privacy{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:18px 0;color:var(--muted);font-size:12px}.shared-result-privacy p{margin:0;flex:1 1 240px}.shared-result-privacy form{margin:0}

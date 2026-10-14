@@ -1,6 +1,26 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Quyền riêng tư và dữ liệu ảnh";
+    Layout = "_LayoutGioiThieu";
 }
-<h1>@ViewData["Title"]</h1>
-
-<p>Use this page to detail your site's privacy policy.</p>
+<section class="cd-section cd-container cd-privacy" aria-labelledby="privacy-title">
+    <p class="cd-kicker">THÔNG TIN XỬ LÝ DỮ LIỆU</p>
+    <h1 id="privacy-title">Quyền riêng tư và dữ liệu ảnh</h1>
+    <p class="cd-lead">Hiểu cách ảnh của bạn được dùng trước khi tìm ảnh trong album.</p>
+    <div class="cd-copy">
+        <h2>Ảnh bạn chọn để tìm kiếm</h2>
+        <p>Khi bạn đồng ý và gửi ảnh JPEG/PNG, máy chủ phân tích khuôn mặt để so sánh với dữ liệu khuôn mặt trong album đang mở. Ảnh dùng để tìm không được thêm vào album. Bộ đệm ảnh do chức năng tìm kiếm tạo được xóa sau khi phân tích; vector khuôn mặt truy vấn được xóa khi xử lý tìm kiếm kết thúc. Quá trình tiếp nhận tệp của máy chủ có thể dùng bộ đệm tạm trên ổ đĩa trong thời gian yêu cầu được xử lý.</p>
+        <p>Chỉ dùng ảnh mà bạn có quyền sử dụng và được những người trong ảnh đồng ý cho mục đích tìm kiếm. Nếu album cho phép xem toàn bộ ảnh, bạn có thể xem album mà không gửi ảnh khuôn mặt.</p>
+        <h2>Kết quả tìm kiếm</h2>
+        <p>Máy chủ lưu tạm mã các ảnh phù hợp, không lưu ảnh selfie hoặc vector truy vấn trong kết quả. Kết quả hết hạn sau 30 phút không sử dụng, tối đa 12 giờ và không vượt thời hạn album. Trong album chia sẻ, chọn “Xóa kết quả tìm kiếm” để xóa kết quả hiện tại khỏi bộ nhớ máy chủ. Tìm lại hoặc bỏ lọc trong album chia sẻ cũng thay thế kết quả trước đó của trình duyệt.</p>
+        <p>Kết quả dựa trên độ tương đồng và có thể nhầm hoặc bỏ sót người. Hãy kiểm tra ảnh trước khi tải xuống hay chia sẻ.</p>
+        <h2>Ảnh album và dữ liệu nhận diện</h2>
+        <p>Studio nhập ảnh từ Google Drive; máy chủ tạo ảnh phục vụ xem và dữ liệu khuôn mặt để hỗ trợ tìm kiếm khi tính năng được bật. Ảnh được lưu trong vùng lưu trữ riêng hoặc kho R2 tùy cấu hình. Quyền xem toàn bộ ảnh, tải ảnh, mật khẩu và thời hạn truy cập do studio thiết lập.</p>
+        <p>Khi album hết hạn hoặc được xóa, quyền truy cập bị chặn và tác vụ nền dọn ảnh cùng dữ liệu khuôn mặt. Việc dọn có thể cần thời gian hoặc phải thử lại khi dịch vụ lưu trữ gặp lỗi. Bản gốc trong Google Drive của studio và ảnh đã tải về nằm ngoài quy trình dọn này.</p>
+        <h2>Liên kết và cookie truy cập</h2>
+        <p>Hãy giữ riêng liên kết, mã QR và mật khẩu album. Cookie thiết yếu duy trì phiên đăng nhập hoặc quyền truy cập album. Liên kết tải ảnh từ kho lưu trữ có thể tiếp tục dùng được đến khi liên kết đó hết hạn. Việc cho phép xem ảnh không ngăn người xem lưu ảnh hiển thị hoặc chụp màn hình.</p>
+        <h2>Hỗ trợ và yêu cầu xử lý dữ liệu</h2>
+        <p>Liên hệ studio hoặc ban tổ chức đã gửi album để yêu cầu gỡ ảnh, thay đổi quyền chia sẻ hoặc xử lý dữ liệu khuôn mặt. Cung cấp tên sự kiện và thông tin đủ để xác định ảnh; tránh đăng công khai liên kết album hoặc mật khẩu.</p>
+        <p>Trang này mô tả hoạt động của chức năng hiện có. Thông tin đơn vị vận hành, kênh tiếp nhận yêu cầu và chính sách lưu trữ bổ sung cần được đơn vị vận hành công bố theo triển khai thực tế.</p>
+    </div>
+    <a class="cd-button cd-button--dark" asp-controller="Home" asp-action="Index" asp-fragment="mo-album">Về trang tìm ảnh <span aria-hidden="true">↗</span></a>
+</section>

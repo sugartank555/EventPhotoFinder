@@ -27,7 +27,8 @@
             <button class="btn btn-primary" disabled="@(!Model.ModelSanSang)">Lọc ảnh</button>
         </div>
         <div class="face-search-footer">
-            <label class="face-consent"><input asp-for="DongY" type="checkbox" class="form-check-input"><span>Tôi có quyền sử dụng ảnh này để tìm ảnh.</span></label>
+            <label class="face-consent"><input asp-for="DongY" type="checkbox" class="form-check-input" required><span>Tôi đồng ý xử lý khuôn mặt để tìm ảnh trong album này và có quyền sử dụng ảnh đã chọn.</span></label>
+            <a asp-area="" asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener">Cách xử lý dữ liệu ảnh</a>
             <small class="muted" id="face-upload-help">Ảnh một hoặc nhiều người rõ mặt · JPEG/PNG · tối đa 200 MB. Tìm ảnh có ít nhất một người trong ảnh đã chọn.</small>
         </div>
     </form>

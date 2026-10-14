@@ -19,6 +19,8 @@ public class BangDieuKhienVM
     public int TongAnh { get; set; }
     public int AlbumSanSang { get; set; }
     public int JobLoi { get; set; }
+    public int JobChoXuLy { get; set; }
+    public int JobDangChay { get; set; }
     public int AlbumThangNay { get; set; }
     public List<Album> Albums { get; set; } = new();
     public DangKyGoi? Goi { get; set; }

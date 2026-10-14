@@ -58,6 +58,7 @@
     page.classList.add('cd-home--ready');
 
     const form = page.querySelector('[data-album-entry]');
+    if (form) {
     const input = form.querySelector('input');
     const error = page.querySelector('#album-error');
     const submit = form.querySelector('button');
@@ -100,6 +101,7 @@
         if (window.location.hash !== '#mo-album') window.history.pushState(null, '', '#mo-album');
         input.focus({ preventScroll: true });
     }));
+    }
 
     if ('IntersectionObserver' in window) {
         const sentinel = page.querySelector('[data-header-sentinel]');

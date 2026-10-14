@@ -441,3 +441,4 @@
     .cd-home .cd-plans-empty { display: flex; flex-direction: column; gap: 22px; padding-block: 30px; }
     .cd-home .cd-plans-empty h3 { font-size: 29px; }
 }
+.cd-home .cd-privacy{padding-top:140px;padding-bottom:90px}.cd-home .cd-privacy h1{font-size:clamp(36px,5vw,64px);line-height:1.1;margin:20px 0}.cd-home .cd-privacy .cd-copy{max-width:780px;margin:36px 0}.cd-home .cd-privacy h2{font-size:28px;margin:32px 0 12px}.cd-home .cd-privacy .cd-lead{max-width:780px}@media(max-width:767px){.cd-home .cd-privacy{padding-top:100px;padding-bottom:50px}}

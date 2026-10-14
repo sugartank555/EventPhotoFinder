@@ -47,6 +47,10 @@ public sealed class SharedAlbumAccess(UngDungDbContext db,IDataProtectionProvide
             var id=results.Save(grant,grant.Expires,grant.PhotoIds.Length);
             cookieGrant=grant with {PhotoIds=Array.Empty<int>(),ResultId=id};
         }
+        // Replacing or clearing a search also revokes the previous server snapshot.
+        // Only a valid, protected cookie for this album can select the snapshot to remove.
+        var previous=Read(context,album);
+        if(previous?.ResultId!=cookieGrant.ResultId)results.Remove(previous?.ResultId);
         context.Response.Cookies.Append(CookieName(album),protector.Protect(JsonSerializer.Serialize(cookieGrant)),new CookieOptions{HttpOnly=true,Secure=context.Request.IsHttps,SameSite=SameSiteMode.Lax,Path="/a/"+token,Expires=new DateTimeOffset(DateTime.SpecifyKind(grant.Expires,DateTimeKind.Utc)),IsEssential=true});
     }
     public AlbumAccess? Access(HttpContext context,Album album)=>Read(context,album) ?? (string.IsNullOrEmpty(album.MatKhauAlbumMaHoa)?Create(album):null);

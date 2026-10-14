@@ -50,9 +50,8 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
             if(!dongY)throw new FaceException("Vui lòng xác nhận quyền sử dụng ảnh khuôn mặt.");
             if((await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat!=true)throw new FaceException("Album hiện chưa hỗ trợ tìm ảnh bằng khuôn mặt.");
             if(selfie==null || selfie.Length<=0 || selfie.Length>200L*1024*1024)throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 200 MB.");
-            await using var input=selfie.OpenReadStream();using var buffer=new MemoryStream();var chunk=new byte[65536];int n;
-            while((n=await input.ReadAsync(chunk,ct))>0){if(buffer.Length+n>200L*1024*1024)throw new FaceException("Ảnh vượt giới hạn 200 MB.");await buffer.WriteAsync(chunk.AsMemory(0,n),ct);}
-            var faces=await engine.AnalyzeBytesAsync(buffer.ToArray(),ct);
+            using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct);
+            var faces=analysis.Faces;
             if(faces.Count==0)throw new FaceException("Chưa tìm thấy mặt rõ nét. Hãy chọn ảnh đủ sáng, giữ đủ trán và cằm.");
             var scores=new Dictionary<int,float>();
             var candidates=db.KhuonMatAnhs.AsNoTracking().Where(f=>f.HinhAnh.AlbumId==album.Id && f.ConHieuLuc && f.HinhAnh.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh && f.HinhAnh.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh && f.TenModel==FaceVectors.Model && f.PhienBanModel==FaceVectors.Version && f.PhienBanQuyTrinh==FaceVectors.Pipeline && f.SoChieuVector==128).Select(f=>new{f.HinhAnhId,f.VectorKhuonMat});
@@ -68,11 +67,20 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
         }catch(FaceException ex){error=ex.Message;}
         return View("Index",await BuildAsync(album,token,grant,1,error,ct));
     }
+    [HttpPost("xoa-ket-qua")]
+    public async Task<IActionResult> Forget(string token,CancellationToken ct)
+    {
+        var album=await access.FindAsync(token,ct);if(album==null)return Unavailable();
+        var grant=access.Access(HttpContext,album);if(grant==null)return RedirectToAction(nameof(Index),new{token});
+        access.Write(HttpContext,album,token,access.Create(album));
+        return RedirectToAction(nameof(Index),new{token});
+    }
     private async Task<SharedAlbumVM> BuildAsync(Album album,string token,AlbumAccess? grant,int page,string? error,CancellationToken ct,bool includeFaceReady=true)
     {
         var model=new SharedAlbumVM{Album=album,Token=token,Locked=grant==null,Filtered=grant?.Filtered==true,Error=error ?? (grant?.ResultsExpired==true ? "Kết quả lọc đã hết hạn hoặc album đã thay đổi. Vui lòng chọn ảnh khuôn mặt và lọc lại." : null)};
         if(grant==null)return model;
         model.FaceReady=includeFaceReady && engine.Ready && (await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat==true;
+        model.FaceIndexed=model.FaceReady && await db.KhuonMatAnhs.AsNoTracking().AnyAsync(f=>f.HinhAnh.AlbumId==album.Id && f.ConHieuLuc && f.HinhAnh.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh && f.HinhAnh.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh && f.TenModel==FaceVectors.Model && f.PhienBanModel==FaceVectors.Version && f.PhienBanQuyTrinh==FaceVectors.Pipeline && f.SoChieuVector==128,ct);
         var query=db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)));
         if(!album.ChoPhepXemTatCaAnh || grant.Filtered)query=query.Where(p=>grant.PhotoIds.Contains(p.Id));
         var stats=await query.GroupBy(p=>p.AlbumId).Select(g=>new{total=g.Count(),completed=g.Count(p=>p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh)}).SingleOrDefaultAsync(ct);

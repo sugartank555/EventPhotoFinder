@@ -32,6 +32,7 @@ public class TaiKhoanController : Controller
 
     [AllowAnonymous]
     [HttpPost("DangNhap")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(EventPhotoFinder.Services.AccountRateLimits.Policy)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DangNhap(DangNhapViewModel model, CancellationToken ct = default)
     {
@@ -109,6 +110,7 @@ public class TaiKhoanController : Controller
 
     [AllowAnonymous]
     [HttpPost("DangKy")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(EventPhotoFinder.Services.AccountRateLimits.Policy)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DangKy(DangKyViewModel model)
     {

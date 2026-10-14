@@ -47,9 +47,8 @@ public sealed class KhuonMatController(UngDungDbContext db,FaceIndexService inde
         {
             try
             {
-                await using var stream=selfie!.OpenReadStream();using var buffer=new MemoryStream();var chunk=new byte[32768];int n;
-                while((n=await stream.ReadAsync(chunk,ct))>0){if(buffer.Length+n>200L*1024*1024)throw new FaceException("Selfie vượt giới hạn 200 MB.");await buffer.WriteAsync(chunk.AsMemory(0,n),ct);}
-                var faces=await engine.AnalyzeBytesAsync(buffer.ToArray(),ct);
+                using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct);
+                var faces=analysis.Faces;
                 if(faces.Count==0)throw new FaceException("Không thấy khuôn mặt rõ trong ảnh. Chọn ảnh rõ mặt, đủ sáng.");
                 var scores=new Dictionary<int,float>();
                 var candidates=Db.KhuonMatAnhs.AsNoTracking().Where(x=>x.HinhAnh.AlbumId==albumId && x.HinhAnh.Album.StudioId==StudioId && x.ConHieuLuc && x.HinhAnh.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh && x.HinhAnh.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh && x.TenModel==FaceVectors.Model && x.PhienBanModel==FaceVectors.Version && x.PhienBanQuyTrinh==FaceVectors.Pipeline && x.SoChieuVector==128).Select(x=>new{x.HinhAnhId,x.VectorKhuonMat});
