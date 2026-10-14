@@ -4,12 +4,19 @@
     const feedback = gallery.querySelector('[data-shared-progress-message]');
     let failures = 0;
     let photoState = '';
+    let stopped = false, timer, controller, generation = 0;
+    const later = delay => { if (!stopped) timer = setTimeout(poll, delay); };
     async function poll() {
-        if (document.hidden) { setTimeout(poll, 2500); return; }
+        if (stopped) return;
+        if (document.hidden) { later(2500); return; }
+        const version = generation;
+        const request = controller = new AbortController();
+        const timeout = setTimeout(() => request.abort(), 15000);
         try {
-            const response = await fetch(gallery.dataset.sharedProgressUrl, { credentials: 'same-origin', cache: 'no-store', signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(15000) : undefined });
+            const response = await fetch(gallery.dataset.sharedProgressUrl, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('unavailable');
             const state = await response.json();
+            if (stopped || version !== generation) return;
             const changed = state.total !== Number(gallery.dataset.total) || state.completed !== Number(gallery.dataset.completed);
             if (state.anh && window.EventPhotoGallery) {
                 const signature = JSON.stringify(state.anh);
@@ -44,11 +51,15 @@
                 }
             }
             failures = 0;
-            if (!state.pending) { if (!changed) { feedback.hidden = true; } return; }
+            if (!state.pending) { gallery.dataset.pending = 'false'; if (!changed) { feedback.hidden = true; } return; }
         } catch {
+            if (stopped || version !== generation) return;
             if (++failures >= 3) { feedback.hidden = false; feedback.textContent = 'Chưa cập nhật được ảnh. Vui lòng tải lại trang.'; return; }
-        }
-        setTimeout(poll, 2500);
+        } finally { clearTimeout(timeout); if (controller === request) controller = null; }
+        if (stopped || version !== generation) return;
+        later(2500);
     }
-    setTimeout(poll, 1500);
+    window.addEventListener('pagehide', () => { stopped = true; generation++; clearTimeout(timer); controller?.abort(); });
+    window.addEventListener('pageshow', event => { if (event.persisted && gallery.dataset.pending === 'true') { stopped = false; later(1500); } });
+    later(1500);
 })();

@@ -18,12 +18,15 @@
                 retry.remove(); tile.classList.remove('photo-error'); tile.classList.add('photo-loading');
                 // Re-enter the authorized endpoint for a fresh signature. No automatic retry loop.
                 const url = new URL(tile.dataset.photoUrl || image.src, location.href);
-                url.searchParams.set('retry', Date.now()); image.hidden = false; image.dataset.loadStarted = String(now()); image.src = url.href;
+                url.searchParams.set('retry', Date.now()); image.hidden = false; image.dataset.loadStarted = String(now());
+                if (image.dataset.photoSrc && window.SharedImageLoader) window.SharedImageLoader.schedule(image, url.href);
+                else image.src = url.href;
             });
             tile.append(retry);
         };
         image.addEventListener('load', ready); image.addEventListener('error', failed);
-        if (image.complete) { if (image.naturalWidth) ready(); else failed(); }
+        if (image.dataset.photoSrc && !image.getAttribute('src')) tile.classList.add('photo-loading');
+        else if (image.complete) { if (image.naturalWidth) ready(); else failed(); }
         else tile.classList.add('photo-loading');
     }
     function update(gallery, photos, shared = false) {
@@ -38,12 +41,17 @@
             if (photo.url && !image) {
                 tile.querySelector('.photo-placeholder')?.remove();
                 image = document.createElement('img'); image.alt = photo.ten;
+                if (shared && window.SharedImageLoader) { image.width = photo.width > 0 ? photo.width : 1200; image.height = photo.height > 0 ? photo.height : 800; }
                 image.loading = index < 8 ? 'eager' : 'lazy'; image.fetchPriority = index < 4 ? 'high' : 'auto'; image.decoding = 'async'; tile.append(image);
             }
             if (image) {
                 const old = tile.dataset.photoUrl || image.getAttribute('src');
                 tile.dataset.photoUrl = photo.url || '';
-                if (photo.url && old !== photo.url) { tile.classList.add('photo-loading'); image.hidden = false; image.dataset.loadStarted = String(now()); image.src = photo.url; }
+                if (photo.url && old !== photo.url) {
+                    tile.classList.add('photo-loading'); image.hidden = false; image.dataset.loadStarted = String(now());
+                    if (shared && window.SharedImageLoader) window.SharedImageLoader.schedule(image, photo.url);
+                    else image.src = photo.url;
+                }
                 watch(image);
             }
             let opener = tile.querySelector('.photo-open');
@@ -70,7 +78,11 @@
         }
         // Stable ascending pages keep existing nodes and scroll position. The server caps each page at 48.
         const keep = new Set(photos.map(p => String(p.id)));
-        for (const [id, tile] of existing) if (!keep.has(id)) tile.remove();
+        for (const [id, tile] of existing) if (!keep.has(id)) {
+            const image = tile.querySelector('img');
+            if (image && shared) window.SharedImageLoader?.release(image);
+            tile.remove();
+        }
         window.EventPhotoViewer?.refresh();
         stats.updates++; stats.lastDomUpdateMs = now() - started;
     }

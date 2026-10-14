@@ -30,6 +30,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
           node EventPhotoFinder.Tests/Client/gallery-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Gallery script tests failed.' }
+          node EventPhotoFinder.Tests/Client/shared-image-loader-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Shared image loader tests failed.' }
+          node EventPhotoFinder.Tests/Client/shared-poll-lifecycle-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Shared polling lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/progressive-gallery-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Progressive gallery tests failed.' }
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/tests/Test-UpdateVps.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Deployment script tests failed.' }
       - name: Publish

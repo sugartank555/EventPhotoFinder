@@ -20,11 +20,14 @@ function element() {
     gallery.querySelector = () => feedback;
     gallery.children = [image];
     const timers = [];
+    const window = { addEventListener() {} };
     let reloads = 0, polls = 0;
     vm.runInNewContext(fs.readFileSync(path.join(repo, 'EventPhotoFinder/wwwroot/js/album-chia-se.js'), 'utf8'), {
         document: { hidden: false, querySelector: () => gallery, createElement: () => element() },
         location: { reload() { reloads++; } },
-        setTimeout(fn) { timers.push(fn); },
+        window, AbortController,
+        setTimeout(fn) { timers.push(fn); return fn; },
+        clearTimeout(fn) { const i = timers.indexOf(fn); if (i >= 0) timers.splice(i, 1); },
         fetch: async () => ({ ok: true, headers: { get: () => 'application/json' },
             json: async () => ({ total: 87 + polls, completed: 43 + polls++, pending: polls < 12 }) })
     });
