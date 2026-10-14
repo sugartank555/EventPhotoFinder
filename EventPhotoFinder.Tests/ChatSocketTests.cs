@@ -26,11 +26,14 @@ public sealed class ChatSocketTests
     [Fact]
     public async Task WebSocketDeliversInBothDirectionsAndKeepsOtherPhotographerIsolated()
     {
-        await using var database = new SqliteConnection("Data Source=:memory:");
+        // Keep the in-memory database alive, but give each request/connection its
+        // own SQLite connection. Concurrent hub scopes cannot safely share one.
+        var connectionString = $"Data Source=chat-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        await using var database = new SqliteConnection(connectionString);
         await database.OpenAsync();
         using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
-            services.AddDbContext<UngDungDbContext>(o => o.UseSqlite(database));
+            services.AddDbContext<UngDungDbContext>(o => o.UseSqlite(connectionString));
             services.AddScoped<ChatService>(); services.AddSignalR();
             services.AddSingleton<IUserIdProvider, ChatUserIdProvider>();
             services.AddControllersWithViews().AddApplicationPart(typeof(ChatHub).Assembly);
@@ -72,21 +75,21 @@ public sealed class ChatSocketTests
         using var b = await Connect(server, 2);
         using var admin = await Connect(server, 3);
         await a.Send(new { type = 1, invocationId = "send-a", target = "Send", arguments = new object[] { 1, "Xin chào", Guid.NewGuid() } });
-        Assert.Equal("Xin chào", (await a.Next()).GetProperty("arguments")[0].GetProperty("noiDung").GetString());
-        Assert.Equal("send-a", (await a.Next()).GetProperty("invocationId").GetString());
-        Assert.Equal("MessageReceived", (await admin.Next()).GetProperty("target").GetString());
+        Assert.Equal("Xin chào", (await a.Message()).GetProperty("noiDung").GetString());
+        Assert.False((await a.Completion("send-a")).TryGetProperty("error", out _));
+        await admin.Message();
         await admin.Send(new { type = 1, invocationId = "reply", target = "Send", arguments = new object[] { 1, "Chào bạn", Guid.NewGuid() } });
-        var reply = (await a.Next()).GetProperty("arguments")[0];
+        var reply = await a.Message();
         Assert.True(reply.GetProperty("tuQuanTriVien").GetBoolean());
         Assert.Equal("Chào bạn", reply.GetProperty("noiDung").GetString());
-        await admin.Next(); await admin.Next();
+        await admin.Message();
+        Assert.False((await admin.Completion("reply")).TryGetProperty("error", out _));
         // If B received either private broadcast, it would arrive before this completion.
         await b.Send(new { type = 1, invocationId = "history-b", target = "History", arguments = new object?[] { 2, null } });
-        var empty = await b.Next();
-        Assert.Equal("history-b", empty.GetProperty("invocationId").GetString());
+        var empty = await b.Completion("history-b");
         Assert.Equal(0, empty.GetProperty("result").GetArrayLength());
         await b.Send(new { type = 1, invocationId = "forbidden", target = "History", arguments = new object?[] { 1, null } });
-        Assert.Contains("không có quyền", (await b.Next()).GetProperty("error").GetString());
+        Assert.Contains("không có quyền", (await b.Completion("forbidden")).GetProperty("error").GetString());
         using var scope2 = server.Services.CreateScope();
         Assert.Equal(2, await scope2.ServiceProvider.GetRequiredService<UngDungDbContext>().TinNhanChats.CountAsync());
     }
@@ -104,6 +107,20 @@ public sealed class ChatSocketTests
     {
         private string buffered = "";
         public Task Send(object payload) => socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload) + '\u001e')), WebSocketMessageType.Text, true, CancellationToken.None);
+        public async Task<JsonElement> Message()
+        {
+            var frame = await Next();
+            Assert.True(frame.TryGetProperty("target", out var target) && target.GetString() == "MessageReceived",
+                $"Expected MessageReceived, got: {frame.GetRawText()}");
+            return frame.GetProperty("arguments")[0];
+        }
+        public async Task<JsonElement> Completion(string invocationId)
+        {
+            var frame = await Next();
+            Assert.True(frame.TryGetProperty("invocationId", out var id) && id.GetString() == invocationId,
+                $"Expected completion for {invocationId}, got: {frame.GetRawText()}");
+            return frame;
+        }
         public async Task<JsonElement> Next()
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
