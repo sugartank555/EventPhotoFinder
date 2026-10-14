@@ -23,6 +23,8 @@ public class BangDieuKhienVM
     public int JobDangChay { get; set; }
     public int AlbumThangNay { get; set; }
     public List<Album> Albums { get; set; } = new();
+    public int TongAlbumSapHetHan { get; set; }
+    public List<Album> AlbumsSapHetHan { get; set; } = new();
     public DangKyGoi? Goi { get; set; }
 }
 public class StudioVM
@@ -68,6 +70,7 @@ public class AlbumDanhSachVM : PhanTrangVM
     public List<Album> Albums { get; set; } = new();
     public string? TimKiem { get; set; }
     public TrangThaiAlbum? TrangThai { get; set; }
+    public string? ThoiHan { get; set; }
 }
 public class AlbumChiTietVM
 {

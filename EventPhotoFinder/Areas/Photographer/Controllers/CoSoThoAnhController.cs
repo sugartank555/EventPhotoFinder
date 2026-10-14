@@ -22,6 +22,7 @@ public abstract class CoSoThoAnhController(UngDungDbContext db) : Controller
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         Response.Headers["Referrer-Policy"] = "no-referrer";
         var studio = await Db.Studios.Include(x => x.NguoiDung).FirstOrDefaultAsync(x => x.NguoiDungId == MaNguoiDung, context.HttpContext.RequestAborted);

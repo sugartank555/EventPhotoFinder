@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="CDShot — tìm lại ảnh của bạn bằng một ảnh khuôn mặt. Nhập album Google Drive, chia sẻ qua liên kết và mã QR, quản lý ảnh sự kiện cho nhiếp ảnh gia.">
+    <partial name="_PublicMetadata" />
     <meta name="theme-color" content="#F5F3EF"><title>@ViewData["Title"] · CDShot</title>
     <link rel="icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true"><link rel="icon" type="image/svg+xml" href="~/images/cdshot-logo.svg" asp-append-version="true"><link rel="apple-touch-icon" href="~/images/cdshot-logo.png" asp-append-version="true">
     <link rel="stylesheet" href="~/lib/lenis/lenis.css" asp-append-version="true">
@@ -13,7 +13,7 @@
     <header class="cd-header" data-home-header><div class="cd-nav-shell cd-container">
         <a class="cd-brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="CDShot — Trang chủ"><img src="~/images/cdshot-logo.svg" asp-append-version="true" width="42" height="42" alt=""><span>CDShot</span></a>
         <button class="cd-menu-toggle" type="button" aria-expanded="false" aria-controls="main-navigation" aria-label="Mở menu điều hướng" hidden><span></span><span></span></button>
-        <nav class="cd-nav" id="main-navigation" data-lenis-prevent aria-label="Điều hướng chính"><a asp-area="" asp-controller="Home" asp-action="Index" aria-current="page">Trang chủ</a><a href="/#nguoi-tham-du">Người tham dự</a><a href="/#tinh-nang">Nhiếp ảnh gia</a><a href="/#goi-dich-vu">Gói dịch vụ</a><a href="/#gioi-thieu">Giới thiệu</a><a class="cd-nav-mobile-link" href="/#mo-album" data-focus-album>Tìm ảnh của tôi <span aria-hidden="true">↗</span></a></nav>
+        <nav class="cd-nav" id="main-navigation" data-lenis-prevent aria-label="Điều hướng chính"><a asp-area="" asp-controller="Home" asp-action="Index" aria-current="@(ViewContext.RouteData.Values["action"]?.ToString()=="Index"?"page":null)">Trang chủ</a><a href="/#nguoi-tham-du">Người tham dự</a><a href="/#tinh-nang">Nhiếp ảnh gia</a><a href="/#goi-dich-vu">Gói dịch vụ</a><a href="/#gioi-thieu">Giới thiệu</a><a class="cd-nav-mobile-link" href="/#mo-album" data-focus-album>Tìm ảnh của tôi <span aria-hidden="true">↗</span></a></nav>
         <div class="cd-nav-action">
             @if (User.IsInRole("ThoAnh")) { <a class="cd-button" asp-area="Photographer" asp-controller="Album" asp-action="TaoMoi">Tạo album <span aria-hidden="true">↗</span></a> }
             else if (User.IsInRole("QuanTriVien")) { <a class="cd-button" asp-area="Admin" asp-controller="BangDieuKhien" asp-action="Index">Quản trị <span aria-hidden="true">↗</span></a> }
@@ -26,7 +26,7 @@
     <main id="noi-dung" tabindex="-1">@RenderBody()</main>
     <footer class="cd-footer"><div class="cd-container"><div class="cd-footer-top">
         <div><p class="cd-kicker">MỖI KHOẢNH KHẮC. MỖI CHÚNG TA.</p><p>Kết nối từng khoảnh khắc.<br>Lưu giữ từng nụ cười.</p></div>
-        <nav aria-label="Điều hướng cuối trang"><a href="/#nguoi-tham-du">Dành cho người tham dự</a><a href="/#goi-dich-vu">Gói dịch vụ</a><a href="/#tinh-nang">Dành cho nhiếp ảnh gia</a><a href="/#cach-hoat-dong">Cách hoạt động</a><a href="/#cau-hoi">Câu hỏi thường gặp</a></nav>
+        <nav aria-label="Điều hướng cuối trang"><a href="/#nguoi-tham-du">Dành cho người tham dự</a><a href="/#goi-dich-vu">Gói dịch vụ</a><a href="/#tinh-nang">Dành cho nhiếp ảnh gia</a><a href="/#cach-hoat-dong">Cách hoạt động</a><a href="/#cau-hoi">Câu hỏi thường gặp</a><a asp-area="" asp-controller="Home" asp-action="Support">Hỗ trợ</a></nav>
         <div class="cd-footer-contact"><p class="cd-kicker">LIÊN HỆ</p><p>Cần liên kết hoặc mật khẩu album?<br>Liên hệ nhiếp ảnh gia hoặc ban tổ chức<br>sự kiện của bạn.</p><a asp-area="" asp-controller="TaiKhoan" asp-action="DangNhap">Đăng nhập nhiếp ảnh gia <span aria-hidden="true">↗</span></a></div>
     </div><a class="cd-footer-brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="CDShot — Về trang chủ"><img src="~/images/cdshot-logo.svg" asp-append-version="true" alt="" width="100" height="100"><span>CDShot</span><span class="cd-footer-arrow" aria-hidden="true">↗</span></a><div class="cd-footer-bottom"><span>© @DateTime.UtcNow.Year CDShot</span><a asp-area="" asp-controller="Home" asp-action="Privacy">Quyền riêng tư</a><span>Ảnh minh họa: Unsplash</span><a href="#noi-dung">Về đầu trang ↑</a></div></div></footer>
     <script src="~/lib/lenis/lenis.min.js" asp-append-version="true" defer></script>

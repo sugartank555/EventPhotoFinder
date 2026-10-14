@@ -14,15 +14,15 @@ namespace EventPhotoFinder.Tests;
 public sealed partial class PhotographerTests
 {
     [Theory]
-    [InlineData("a")]
-    [InlineData("123")]
+    [InlineData("a long passphrase")]
+    [InlineData("123456789012")]
     [InlineData("mật khẩu tự chọn")]
-    public async Task RegistrationAcceptsUnrestrictedPasswordAndStoresHash(string password)
+    public async Task RegistrationAcceptsLongPasswordAndStoresHash(string password)
     {
         _client.DefaultRequestHeaders.Add("X-Anonymous", "true");
         var page = await _client.GetAsync("/TaiKhoan/DangKy");
         var html = await page.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("data-val-minlength", html);
+        Assert.Contains("minlength=\"12\"", html);
         var csrf = WebUtility.HtmlDecode(Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
         Assert.NotEmpty(csrf);
         using var request = new HttpRequestMessage(HttpMethod.Post, "/TaiKhoan/DangKy")
@@ -53,6 +53,16 @@ public sealed partial class PhotographerTests
 
 public sealed class RegistrationValidationTests
 {
+    [Theory]
+    [InlineData("a")]
+    [InlineData("12345678901")]
+    public void ShortPasswordsAreRejected(string password)
+    {
+        var model = new DangKyViewModel { HoTen="Người dùng", TenStudio="CD", Email="user@example.test", MatKhau=password, XacNhanMatKhau=password };
+        var errors = new List<ValidationResult>();
+        Assert.False(Validator.TryValidateObject(model, new ValidationContext(model), errors, true));
+        Assert.Contains(errors, error => error.MemberNames.Contains("MatKhau"));
+    }
     [Theory]
     [InlineData("", "", "MatKhau")]
     [InlineData("a", "b", "XacNhanMatKhau")]

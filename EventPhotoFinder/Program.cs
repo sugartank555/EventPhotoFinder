@@ -25,6 +25,10 @@ if(!string.IsNullOrWhiteSpace(keyDirectory)){
 // 1. CẤU HÌNH MVC
 // ========================================
 builder.Services.AddControllersWithViews();
+builder.Services.AddOptions<WebsiteOptions>().Bind(builder.Configuration.GetSection("Website"))
+    .Validate(o=>o.IsValid(),"Website: email hợp lệ và URL hỗ trợ HTTPS.").ValidateOnStart();
+var trustedProxy=builder.Configuration.GetSection("TrustedProxy").Get<TrustedProxyOptions>() ?? new();
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(trustedProxy.Apply);
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 16 * 1024);
 builder.Services.AddScoped<EventPhotoFinder.Services.Chat.ChatService>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -140,7 +144,12 @@ if (!app.Environment.IsDevelopment())
 // ========================================
 // 7. MIDDLEWARE
 // ========================================
+if(trustedProxy.Enabled)app.UseForwardedHeaders();
 app.UseHttpsRedirection();
+app.Use(async(context,next)=>{
+    EventPhotoFinder.Services.ResponseSecurity.Apply(context);
+    await next();
+});
 
 app.UseStaticFiles();
 

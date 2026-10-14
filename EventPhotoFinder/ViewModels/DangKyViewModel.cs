@@ -20,7 +20,7 @@ public class DangKyViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
-
+    [StringLength(128, MinimumLength = 12, ErrorMessage = "Mật khẩu từ 12 đến 128 ký tự.")]
     [DataType(DataType.Password)]
     [Display(Name = "Mật khẩu")]
     public string MatKhau { get; set; } = string.Empty;

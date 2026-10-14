@@ -5,3 +5,5 @@
 
 .shared-filter{grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) auto auto}@media(max-width:900px){.shared-filter{grid-template-columns:1fr auto}.shared-filter-caption,.shared-file{grid-column:1/-1}}
 .shared-result-privacy{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:18px 0;color:var(--muted);font-size:12px}.shared-result-privacy p{margin:0;flex:1 1 240px}.shared-result-privacy form{margin:0}
+.selfie-feedback{grid-column:1/-1;font-size:12px;margin:0}.shared-filter input[type="file"]{min-width:0}.shared-consent small{line-height:1.6}
+.shared-consent{font-size:13px}.shared-consent small{font-size:12px}.shared-filter-caption span{font-size:13px}

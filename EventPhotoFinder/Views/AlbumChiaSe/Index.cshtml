@@ -13,12 +13,12 @@
     <section class="shared-heading"><div><p class="shared-eyebrow">@album.NgayDienRa.AddHours(7).ToString("dd.MM.yyyy") · @album.Studio.TenStudio</p><h1>@album.TenAlbum</h1>@if(!string.IsNullOrWhiteSpace(album.MoTa)){<p class="shared-description">@album.MoTa</p>}</div><div class="shared-result-actions"><span class="shared-count"><b>@Model.Total</b> @(Model.Filtered?"ảnh tìm được":"ảnh")</span>@if(Model.Filtered){<a class="btn btn-outline-primary" asp-action="Index" asp-route-token="@Model.Token" asp-route-all="true">× Bỏ lọc</a>}</div></section>
     @if(Model.FaceReady){
         @if(!Model.FaceIndexed){<p class="shared-error" role="status">Album chưa có dữ liệu khuôn mặt sẵn sàng để tìm ảnh. Hãy quay lại sau hoặc liên hệ studio để kiểm tra tiến trình quét.</p>}
-        <form id="tim-anh" asp-action="Filter" asp-route-token="@Model.Token" method="post" enctype="multipart/form-data" data-selfie-form class="shared-filter">
+        <form id="tim-anh" asp-action="Filter" asp-route-token="@Model.Token" method="post" enctype="multipart/form-data" data-selfie-form data-selfie-max-mb="20" class="shared-filter">
             <div class="shared-filter-caption"><strong>Tìm khoảnh khắc của bạn</strong><span>Chọn ảnh một hoặc nhiều người rõ mặt. Kết quả gồm ảnh có ít nhất một người trong ảnh bạn chọn.</span></div>
             <label class="shared-file"><span class="visually-hidden">Chọn ảnh khuôn mặt</span><input type="file" name="selfie" accept="image/jpeg,image/png" class="form-control" required aria-describedby="selfie-help"></label>
-            <partial name="_SelfieCamera" />
+            <partial name="_SelfieCamera" /><p data-selfie-feedback class="selfie-feedback" role="status" aria-live="polite"></p>
             <button class="btn btn-primary">Tìm ảnh của tôi</button>
-            <div class="shared-consent"><label><input type="checkbox" name="dongY" value="true" class="form-check-input" required> Tôi đồng ý xử lý khuôn mặt để tìm ảnh trong album này và có quyền sử dụng ảnh đã chọn.</label><small id="selfie-help">JPEG/PNG · tối đa 200 MB · ảnh tìm kiếm không được thêm vào album. <a asp-controller="Home" asp-action="Privacy" asp-route-token="" target="_blank" rel="noopener">Cách xử lý dữ liệu ảnh</a></small></div>
+            <div class="shared-consent"><label><input type="checkbox" name="dongY" value="true" class="form-check-input" required> Tôi đồng ý xử lý khuôn mặt để tìm ảnh trong album này và có quyền sử dụng ảnh đã chọn.</label><small id="selfie-help">JPEG/PNG · tối đa 20 MB · ảnh tìm kiếm không được thêm vào album. <a asp-controller="Home" asp-action="Privacy" asp-route-token="" target="_blank" rel="noopener">Cách xử lý dữ liệu ảnh</a></small></div>
         </form>
     }
     @if(Model.Filtered){
@@ -53,8 +53,8 @@
         }
     </section>
 }
-</main><footer class="shared-footer"><span>Chia sẻ khoảnh khắc · CDShot</span><a asp-controller="Home" asp-action="Privacy" asp-route-token="">Quyền riêng tư</a>@if(album!=null){<span>Album lưu đến @album.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy")</span>}</footer>
+</main><footer class="shared-footer"><span>Chia sẻ khoảnh khắc · CDShot</span><a asp-controller="Home" asp-action="Support" asp-route-token="">Hỗ trợ</a><a asp-controller="Home" asp-action="Privacy" asp-route-token="">Quyền riêng tư</a>@if(album!=null){<span>Album lưu đến @album.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy")</span>}</footer>
 <dialog id="photo-viewer" class="photo-viewer" aria-label="Xem ảnh trong album"><div class="viewer-toolbar"><span id="viewer-counter"></span><a id="viewer-download" data-download-allowed="@((album?.ChoPhepTaiAnh==true).ToString().ToLowerInvariant())" class="viewer-download" href="#" hidden="@(album?.ChoPhepTaiAnh!=true)">↓ Tải ảnh gốc</a><button type="button" id="viewer-close" aria-label="Đóng trình xem ảnh">×</button></div><button type="button" id="viewer-prev" class="viewer-arrow previous" aria-label="Ảnh trước">‹</button><div id="viewer-stage" class="viewer-stage"></div><p id="viewer-loading" class="viewer-loading" role="status">Đang tải ảnh…</p><button type="button" id="viewer-next" class="viewer-arrow next" aria-label="Ảnh tiếp theo">›</button><div class="viewer-footer"><span id="viewer-name"></span><span>← → Chuyển ảnh · Esc Đóng</span></div></dialog>
-<script src="~/js/shared-image-loader.js" asp-append-version="true"></script><script src="~/js/photo-gallery.js" asp-append-version="true"></script><script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/selfie-camera.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
+<script src="~/js/shared-image-loader.js" asp-append-version="true"></script><script src="~/js/photo-gallery.js" asp-append-version="true"></script><script src="~/js/tho-anh.js" asp-append-version="true"></script><script src="~/js/selfie-search.js" asp-append-version="true"></script><script src="~/js/selfie-camera.js" asp-append-version="true"></script><script src="~/js/album-chia-se.js" asp-append-version="true"></script>
 <partial name="_PageLifecycle" />
 </body></html>

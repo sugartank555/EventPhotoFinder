@@ -6,10 +6,19 @@ namespace EventPhotoFinder.Services.FaceRecognition;
 public sealed class SelfieAnalysis : IDisposable
 {
     public const long MaxBytes = 200L * 1024 * 1024;
+    private static readonly SemaphoreSlim slots = new(2);
+    private bool disposed;
     public IReadOnlyList<DetectedFace> Faces { get; }
     private SelfieAnalysis(IReadOnlyList<DetectedFace> faces) => Faces = faces;
 
     public static async Task<SelfieAnalysis> CreateAsync(IFormFile? file, IFaceEngine engine, CancellationToken ct)
+    {
+        if (!await slots.WaitAsync(0, ct)) throw new FaceException("Máy chủ đang xử lý các lượt tìm khác. Vui lòng thử lại sau.");
+        try { return await AnalyzeAsync(file, engine, ct); }
+        catch { slots.Release(); throw; }
+    }
+
+    private static async Task<SelfieAnalysis> AnalyzeAsync(IFormFile? file, IFaceEngine engine, CancellationToken ct)
     {
         if (file == null || file.Length <= 0 || file.Length > MaxBytes)
             throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 200 MB.");
@@ -39,6 +48,9 @@ public sealed class SelfieAnalysis : IDisposable
 
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
         foreach (var face in Faces) Array.Clear(face.Vector);
+        slots.Release();
     }
 }

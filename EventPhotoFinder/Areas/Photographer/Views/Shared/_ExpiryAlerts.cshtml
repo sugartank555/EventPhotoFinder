@@ -1,0 +1,9 @@
+@model BangDieuKhienVM
+@if(Model.Goi==null){
+    <section class="alert alert-warning" aria-label="Gói dịch vụ"><strong>Studio chưa có gói đang hoạt động.</strong> <a asp-controller="GoiDichVu" asp-action="Index">Xem gói dịch vụ</a> hoặc <a asp-controller="Chat" asp-action="Index">liên hệ hỗ trợ</a> để tiếp tục tạo album.</section>
+}else if(Model.Goi.NgayHetHan<=DateTime.UtcNow.AddDays(7)){
+    <section class="alert alert-warning" aria-label="Gói dịch vụ sắp hết hạn"><strong>Gói @Model.Goi.GoiDichVu.TenGoi sắp hết hạn ngày @Model.Goi.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy").</strong> <a asp-controller="GoiDichVu" asp-action="Index">Kiểm tra gói</a> hoặc <a asp-controller="Chat" asp-action="Index">liên hệ gia hạn</a>.</section>
+}
+@if(Model.TongAlbumSapHetHan>0){
+    <section class="panel expiry-alert mb-3" aria-labelledby="expiry-title"><h2 id="expiry-title">@Model.TongAlbumSapHetHan album hết hạn trong 7 ngày tới</h2><p>Kiểm tra thời hạn và thông báo cho khách trước khi album ngừng truy cập.</p><ul>@foreach(var album in Model.AlbumsSapHetHan){<li><a asp-controller="Album" asp-action="ChiTiet" asp-route-id="@album.Id">@album.TenAlbum</a><span>Hết hạn @album.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm")</span><a asp-controller="Album" asp-action="ChinhSua" asp-route-id="@album.Id">Kiểm tra thời hạn →</a></li>}</ul><a asp-controller="Album" asp-action="Index" asp-route-thoiHan="sap-het-han">Xem tất cả album sắp hết hạn →</a></section>
+}

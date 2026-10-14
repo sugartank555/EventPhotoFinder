@@ -8,12 +8,15 @@ Ngày rà soát: 14/10/2026. Nguồn yêu cầu là ảnh tổng quan kế hoạ
 |---|---|---|
 | P0 | `/Home/Privacy` còn nội dung mẫu tiếng Anh | Nội dung tiếng Việt mô tả selfie, vector truy vấn, kết quả, ảnh album, cookie, lưu trữ và cách liên hệ studio; có liên kết từ các biểu mẫu tìm ảnh và album chia sẻ. |
 | P0 | Bỏ lọc thay cookie nhưng giữ snapshot cũ trên máy chủ | Thay kết quả hoặc bỏ lọc thu hồi snapshot cũ; nút POST “Xóa kết quả tìm kiếm” có CSRF, giữ quyền mở album đã xác thực, chặn cookie cũ truy cập ảnh chỉ được cấp qua tìm kiếm. |
-| P0 | Bộ đệm ảnh và vector truy vấn chưa được chủ động xóa | `SelfieAnalysis` xóa các bộ đệm do nó tạo ngay sau phân tích, cả khi lỗi; xóa vector truy vấn khi kết thúc tìm kiếm. Giữ giới hạn upload 200 MB hiện có; không thay quy trình lưu vector album. Không cam kết xóa mọi bản sao ở runtime/native hay bộ đệm multipart của framework. |
+| P0 | Bộ đệm ảnh và vector truy vấn chưa được chủ động xóa | `SelfieAnalysis` xóa bộ đệm do nó tạo sau phân tích, cả khi lỗi; xóa vector truy vấn khi kết thúc. Tối đa hai phiên tìm đồng thời. Selfie khách tối đa 20 MB; studio giữ 200 MB. Không thay index album hoặc cam kết xóa mọi bản sao runtime/native. |
 | P0 | POST đăng nhập/đăng ký chưa giới hạn tần suất | Tối đa 10 POST mỗi phút theo IP, chung cho hai biểu mẫu tài khoản; HTTP 429 có Retry-After và hướng dẫn thử lại. GET vẫn sử dụng được. |
 | P1 | Đồng ý tìm ảnh chỉ nói về quyền sử dụng | Đồng ý rõ mục đích xử lý khuôn mặt trong album, liên kết thông tin xử lý dữ liệu, không chọn sẵn. |
 | P1 | Kết quả trống chưa phân biệt thiếu dữ liệu nhận diện | Kiểm tra dữ liệu index đúng model/pipeline, thông báo studio chưa chuẩn bị xong; hướng dẫn thử ảnh rõ hơn khi có index và giải thích khả năng nhầm/bỏ sót. |
-| P2 | Dashboard chưa hiển thị hàng đợi và tác vụ đang chạy | Bổ sung số chờ/đang chạy/lỗi cùng liên kết lọc trực tiếp; các truy vấn chỉ lấy studio hiện tại. |
+| P2 | Dashboard chưa hiển thị hàng đợi và tác vụ đang chạy | Bổ sung số chờ/đang chạy/lỗi, cảnh báo album/gói hết hạn trong 7 ngày, liên kết lọc theo thời hạn; hướng dẫn xử lý lỗi và hỗ trợ. Các truy vấn chỉ lấy studio hiện tại. |
 | P3 | Layout trang chủ dùng lại cho trang riêng tư gây lỗi JS do thiếu form mở album | Khởi tạo form khi có mặt, giữ hoạt động menu và các phần còn lại; thêm regression check vào CI. |
+| P0 | Mật khẩu đăng ký chưa có độ dài tối thiểu | Đăng ký mới yêu cầu 12–128 ký tự, tương thích đăng nhập tài khoản cũ. Proxy chỉ nhận header từ các IP được khai báo; thêm test chống giả mạo IP. |
+| P1 | Chọn tệp và chờ kết quả chưa có phản hồi rõ | Kiểm tra JPEG/PNG và dung lượng trước submit, phản hồi đang tìm, khôi phục sau lỗi/Back. Công cụ FaceEvaluation xuất số nhầm/bỏ sót từ dataset có nhãn, không tự đổi ngưỡng. |
+| P3 | Chưa có metadata và hướng dẫn hỗ trợ công khai hoàn chỉnh | Canonical/Open Graph, robots và sitemap theo `https://dope.id.vn`, không lấy Host request; trang hỗ trợ, cấu hình thông tin đơn vị/email/backup, benchmark ảnh tổng hợp và QA trình duyệt. |
 
 ## Những cơ chế hiện có đã rà soát
 
@@ -41,8 +44,9 @@ Trước phát hành, nghiệm thu trên staging bằng dữ liệu đại diệ
 | Ưu tiên | Hạng mục | Lý do chưa chốt |
 |---|---|---|
 | P0 | Đơn vị vận hành, địa chỉ tiếp nhận yêu cầu, chính sách backup và thời hạn dữ liệu ngoài album | Chưa có thông tin doanh nghiệp/hạ tầng để công bố chính xác; trang riêng tư hiện mô tả hoạt động kỹ thuật. Nội dung pháp lý cần chuyên môn rà soát trước phát hành. |
-| P0 | Chính sách mật khẩu tài khoản | Mã và test hiện chủ động chấp nhận mật khẩu không giới hạn độ dài tối thiểu; chưa thay chính sách đăng ký trong lần cải tiến này. |
-| P1 | Đánh giá độ chính xác nhận diện | Cần tập ảnh thực đã được phép sử dụng để đo tỷ lệ nhầm/bỏ sót; không thay ngưỡng theo cảm tính. |
-| P3 | SEO/canonical/sitemap và hiệu năng production | Cần hostname chính thức, đo dữ liệu truy cập và album thực. Không công bố số hiệu năng khi chưa đo. |
+| P1 | Đánh giá độ chính xác nhận diện trên dữ liệu thật | Công cụ đo đã có; cần tập ảnh thực đã được phép sử dụng để đo tỷ lệ nhầm/bỏ sót. |
+| P3 | Hiệu năng production | Tên miền dope.id.vn đã được xác nhận và SEO đã triển khai. Benchmark local có kết quả trong `photo-performance-p0-p3.json`; cần đo mạng/R2/SQL và Core Web Vitals trên staging/production. |
 
 Các thay đổi được thực hiện trong mã nguồn local; chưa triển khai lên VPS, chưa chạy migration hoặc tác động album thật.
+
+Hướng dẫn cấu hình, đo nhận diện và nghiệm thu chi tiết: [PRIORITIES_QA.md](PRIORITIES_QA.md). QA local dùng SQLite và dữ liệu giả, đã kiểm tra trang hỗ trợ, dashboard, liên kết lọc thời hạn và biểu mẫu tìm ảnh ở viewport mobile/desktop; không dùng dữ liệu album thật.

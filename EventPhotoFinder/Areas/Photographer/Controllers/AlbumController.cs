@@ -11,13 +11,17 @@ using QRCoder;
 namespace EventPhotoFinder.Areas.Photographer.Controllers;
 public class AlbumController(UngDungDbContext db, PhotographerAlbumService albums, ShareLinkService links, IOptions<PhotographerOptions> options) : CoSoThoAnhController(db)
 {
-    [HttpGet] public async Task<IActionResult> Index(string? timKiem, TrangThaiAlbum? trangThai, int trang = 1, CancellationToken ct = default)
+    [HttpGet] public async Task<IActionResult> Index(string? timKiem, TrangThaiAlbum? trangThai, int trang = 1, CancellationToken ct = default,string? thoiHan=null)
     {
         var query = Db.Albums.AsNoTracking().Where(x => x.StudioId == StudioId && x.TrangThai != TrangThaiAlbum.DangXoa);
         timKiem = timKiem?.Trim();
         if (!string.IsNullOrEmpty(timKiem)) query = query.Where(x => x.TenAlbum.Contains(timKiem));
         if (trangThai.HasValue) query = query.Where(x => x.TrangThai == trangThai.Value);
-        var model = new AlbumDanhSachVM { Tong = await query.CountAsync(ct), TimKiem = timKiem, TrangThai = trangThai };
+        var now=DateTime.UtcNow;var soon=now.AddDays(7);
+        if(thoiHan=="sap-het-han")query=query.Where(x=>x.NgayHetHan>now && x.NgayHetHan<=soon && x.TrangThai!=TrangThaiAlbum.HetHan);
+        else if(thoiHan=="het-han")query=query.Where(x=>x.NgayHetHan<=now || x.TrangThai==TrangThaiAlbum.HetHan);
+        else thoiHan=null;
+        var model = new AlbumDanhSachVM { Tong = await query.CountAsync(ct), TimKiem = timKiem, TrangThai = trangThai,ThoiHan=thoiHan };
         model.Trang = Math.Clamp(trang, 1, model.SoTrang);
         model.Albums = await query.OrderByDescending(x => x.NgayTao).ThenByDescending(x => x.Id).Skip((model.Trang - 1) * model.KichThuoc).Take(model.KichThuoc).ToListAsync(ct);
         return View(model);

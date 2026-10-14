@@ -1,0 +1,16 @@
+@inject Microsoft.Extensions.Options.IOptions<EventPhotoFinder.Options.PhotographerOptions> Site
+@{
+    var action=ViewContext.RouteData.Values["action"]?.ToString();
+    var path=action switch { "Index" => "/", "Privacy" => "/Home/Privacy", "Support" => "/Home/Support", _ => null };
+    var canonical=path==null?null:EventPhotoFinder.Services.PublicWebsite.Url(Site.Value.PublicBaseUrl,path);
+    var description=ViewData["Description"]?.ToString() ?? "CDShot — mở album sự kiện, tìm ảnh bằng khuôn mặt và chia sẻ khoảnh khắc cùng studio.";
+}
+<meta name="description" content="@description">
+<meta property="og:title" content="@ViewData["Title"] · CDShot">
+<meta property="og:description" content="@description">
+<meta property="og:type" content="website"><meta property="og:locale" content="vi_VN">
+<meta name="twitter:card" content="summary">
+@if(canonical!=null){
+    <link rel="canonical" href="@canonical"><meta property="og:url" content="@canonical">
+    <meta property="og:image" content="@EventPhotoFinder.Services.PublicWebsite.Url(Site.Value.PublicBaseUrl,"/images/cdshot-logo.png")">
+}

@@ -44,6 +44,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Homepage and privacy layout tests failed.' }
           node EventPhotoFinder.Tests/Client/selfie-camera-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Selfie camera tests failed.' }
+          node --test EventPhotoFinder.Tests/Client/selfie-search-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Selfie search validation tests failed.' }
           node EventPhotoFinder.Tests/Client/shared-image-loader-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Shared image loader tests failed.' }
           node EventPhotoFinder.Tests/Client/shared-poll-lifecycle-tests.cjs

@@ -358,6 +358,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", _ => {}).AddCookie(CookieAuthenticationDefaults.AuthenticationScheme);
             services.AddAuthorization(o => o.AddPolicy("ChiThoAnh", p => p.RequireAuthenticatedUser().RequireRole("ThoAnh")));
         }).Configure(app => {
+            app.Use(async(context,next)=>{EventPhotoFinder.Services.ResponseSecurity.Apply(context);await next();});
             app.UseRouting(); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllerRoute("areas", "{area:exists}/{controller=BangDieuKhien}/{action=Index}/{id?}"));
             app.UseEndpoints(endpoints => endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}"));
@@ -383,7 +384,13 @@ public sealed partial class PhotographerTests : IAsyncLifetime
     }
     private static Album NewAlbum(int studioId, string title) => new() { StudioId = studioId, TenAlbum = title, LinkThuMucDrive = "https://drive.google.com/drive/folders/test", MaThuMucDrive = "test", NgayDienRa = DateTime.UtcNow, NgayHetHan = DateTime.UtcNow.AddDays(7), MaChiaSeMaHoa = Guid.NewGuid().ToString("N"), TrangThai = TrangThaiAlbum.SanSang };
     private static AlbumVM ValidForm() => new() { TenAlbum = "New event", NgayDienRa = PhotographerUi.HomNay, NgayHetHan = PhotographerUi.HomNay.AddDays(6), LinkThuMucDrive = "https://drive.google.com/drive/folders/new-folder?resourcekey=0-abc", ChoPhepTaiAnh = true };
-    public async Task DisposeAsync() { _client.Dispose(); _server.Dispose(); await _connection.DisposeAsync(); Directory.Delete(_root, true); }
+    public async Task DisposeAsync()
+    {
+        _client.Dispose(); _server.Dispose(); await _connection.DisposeAsync();
+        // Temporary roots may already have been removed by test-host cleanup.
+        try { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
+        catch (DirectoryNotFoundException) { }
+    }
     private async Task<(string Token, string Cookie)> AntiforgeryAsync()
     {
         var response = await _client.GetAsync("/Photographer/Album/TaoMoi"); var html = await response.Content.ReadAsStringAsync();

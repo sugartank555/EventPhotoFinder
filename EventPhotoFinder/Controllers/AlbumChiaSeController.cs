@@ -40,7 +40,7 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
             return View("Index",await BuildAsync(album,token,null,1,"Mật khẩu chưa đúng. Vui lòng thử lại.",ct));
         access.Write(HttpContext,album,token,access.Create(album));return RedirectToAction(nameof(Index),new{token});
     }
-    [HttpPost("loc"),EnableRateLimiting("visitor-actions"),RequestSizeLimit(202*1024*1024),RequestFormLimits(MultipartBodyLengthLimit=201*1024*1024,MemoryBufferThreshold=10*1024*1024)]
+    [HttpPost("loc"),EnableRateLimiting("visitor-actions"),RequestSizeLimit(22*1024*1024),RequestFormLimits(MultipartBodyLengthLimit=21*1024*1024,MemoryBufferThreshold=21*1024*1024)]
     public async Task<IActionResult> Filter(string token,IFormFile? selfie,bool dongY,CancellationToken ct)
     {
         var album=await access.FindAsync(token,ct);if(album==null)return Unavailable();
@@ -49,7 +49,7 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
         try{
             if(!dongY)throw new FaceException("Vui lòng xác nhận quyền sử dụng ảnh khuôn mặt.");
             if((await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat!=true)throw new FaceException("Album hiện chưa hỗ trợ tìm ảnh bằng khuôn mặt.");
-            if(selfie==null || selfie.Length<=0 || selfie.Length>200L*1024*1024)throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 200 MB.");
+            if(selfie==null || selfie.Length<=0 || selfie.Length>20L*1024*1024)throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 20 MB.");
             using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct);
             var faces=analysis.Faces;
             if(faces.Count==0)throw new FaceException("Chưa tìm thấy mặt rõ nét. Hãy chọn ảnh đủ sáng, giữ đủ trán và cằm.");

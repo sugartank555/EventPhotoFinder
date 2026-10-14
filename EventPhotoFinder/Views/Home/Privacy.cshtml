@@ -1,7 +1,9 @@
 ﻿@{
     ViewData["Title"] = "Quyền riêng tư và dữ liệu ảnh";
     Layout = "_LayoutGioiThieu";
+    ViewData["Description"]="Cách CDShot xử lý selfie, dữ liệu khuôn mặt, quyền truy cập album và yêu cầu gỡ ảnh.";
 }
+@inject Microsoft.Extensions.Options.IOptions<EventPhotoFinder.Options.WebsiteOptions> Website
 <section class="cd-section cd-container cd-privacy" aria-labelledby="privacy-title">
     <p class="cd-kicker">THÔNG TIN XỬ LÝ DỮ LIỆU</p>
     <h1 id="privacy-title">Quyền riêng tư và dữ liệu ảnh</h1>
@@ -20,7 +22,10 @@
         <p>Hãy giữ riêng liên kết, mã QR và mật khẩu album. Cookie thiết yếu duy trì phiên đăng nhập hoặc quyền truy cập album. Liên kết tải ảnh từ kho lưu trữ có thể tiếp tục dùng được đến khi liên kết đó hết hạn. Việc cho phép xem ảnh không ngăn người xem lưu ảnh hiển thị hoặc chụp màn hình.</p>
         <h2>Hỗ trợ và yêu cầu xử lý dữ liệu</h2>
         <p>Liên hệ studio hoặc ban tổ chức đã gửi album để yêu cầu gỡ ảnh, thay đổi quyền chia sẻ hoặc xử lý dữ liệu khuôn mặt. Cung cấp tên sự kiện và thông tin đủ để xác định ảnh; tránh đăng công khai liên kết album hoặc mật khẩu.</p>
-        <p>Trang này mô tả hoạt động của chức năng hiện có. Thông tin đơn vị vận hành, kênh tiếp nhận yêu cầu và chính sách lưu trữ bổ sung cần được đơn vị vận hành công bố theo triển khai thực tế.</p>
+        @if(!string.IsNullOrWhiteSpace(Website.Value.OperatorName)){<p>Đơn vị vận hành: <strong>@Website.Value.OperatorName</strong>.</p>}
+        @if(!string.IsNullOrWhiteSpace(Website.Value.PrivacyEmail)){<p>Yêu cầu xử lý dữ liệu: <a href="mailto:@Website.Value.PrivacyEmail">@Website.Value.PrivacyEmail</a>.</p>}
+        @if(!string.IsNullOrWhiteSpace(Website.Value.BackupNotice)){<h2>Dữ liệu sao lưu</h2><p>@Website.Value.BackupNotice</p>}
+        <p><a asp-action="Support">Xem hướng dẫn hỗ trợ và yêu cầu gỡ ảnh →</a></p>
     </div>
     <a class="cd-button cd-button--dark" asp-controller="Home" asp-action="Index" asp-fragment="mo-album">Về trang tìm ảnh <span aria-hidden="true">↗</span></a>
 </section>

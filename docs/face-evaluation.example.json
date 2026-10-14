@@ -1,0 +1,7 @@
+{
+  "consentConfirmed": false,
+  "pairs": [
+    { "query": "images/person-a-selfie.jpg", "photo": "images/event-person-a.jpg", "samePerson": true },
+    { "query": "images/person-a-selfie.jpg", "photo": "images/event-without-person-a.jpg", "samePerson": false }
+  ]
+}

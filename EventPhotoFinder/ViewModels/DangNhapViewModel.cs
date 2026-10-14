@@ -10,6 +10,7 @@ public class DangNhapViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+    [MaxLength(1024, ErrorMessage = "Mật khẩu quá dài.")]
     [DataType(DataType.Password)]
     [Display(Name = "Mật khẩu")]
     public string MatKhau { get; set; } = string.Empty;

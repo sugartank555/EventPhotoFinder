@@ -1,0 +1,22 @@
+@inject Microsoft.Extensions.Options.IOptions<EventPhotoFinder.Options.WebsiteOptions> Website
+@{
+    ViewData["Title"]="Hỗ trợ tìm ảnh và quản lý album";
+    ViewData["Description"]="Hướng dẫn mở album CDShot, xử lý lỗi tìm ảnh, tải ảnh và yêu cầu gỡ ảnh.";
+    Layout="_LayoutGioiThieu";
+}
+<section class="cd-section cd-container cd-privacy" aria-labelledby="support-title">
+    <p class="cd-kicker">HỖ TRỢ CDSHOT</p><h1 id="support-title">Tìm đúng ảnh. Giải quyết đúng vấn đề.</h1>
+    <div class="cd-copy">
+        <h2>Chưa có liên kết hoặc mật khẩu?</h2><p>Hỏi studio hoặc ban tổ chức đã chụp sự kiện. CDShot cần liên kết hoặc mã album để mở đúng sự kiện; tên sự kiện đơn lẻ chưa đủ để tìm album.</p>
+        <h2>Album không mở được?</h2><p>Kiểm tra link đầy đủ, tránh ký tự thừa khi sao chép. Album có thể hết hạn, bị xóa hoặc đã đổi liên kết. Hãy yêu cầu người gửi xác nhận link và thời hạn truy cập.</p>
+        <h2>Tìm không ra ảnh?</h2><p>Dùng JPEG/PNG rõ mặt, đủ sáng, giữ trọn trán và cằm. Thử một ảnh có góc chụp khác. Nếu studio chưa quét xong, chờ chuẩn bị dữ liệu rồi tìm lại. Kết quả trống không khẳng định sự kiện không có ảnh của bạn.</p>
+        <h2>Không tải được ảnh?</h2><p>Studio có thể tắt quyền tải hoặc ảnh gốc chưa được nhập xong. Với ZIP, chọn tối đa 25 ảnh và tổng dung lượng không quá 500 MB. Thử tải ít ảnh hơn, hoặc liên hệ studio kiểm tra tiến trình nhập ảnh.</p>
+        <h2>Muốn gỡ ảnh hoặc xử lý dữ liệu khuôn mặt?</h2><p>Liên hệ studio gửi album, nêu sự kiện và tên tệp ảnh cần xử lý. Giữ liên kết album, mật khẩu và ảnh cá nhân trong kênh riêng. Không cần gửi mật khẩu tài khoản của bạn.</p>
+        @if(!string.IsNullOrWhiteSpace(Website.Value.PrivacyEmail)){<p>Tiếp nhận yêu cầu dữ liệu: <a href="mailto:@Website.Value.PrivacyEmail">@Website.Value.PrivacyEmail</a>.</p>}
+        <h2>Dành cho studio</h2><p>Mở Tiến trình xử lý để xem mã lỗi, nguyên nhân và hướng dẫn khắc phục trước khi thử lại. Sử dụng chat hỗ trợ trong tài khoản để trao đổi với quản trị viên.</p>
+        @if(!string.IsNullOrWhiteSpace(Website.Value.SupportEmail)){<p>Email hỗ trợ: <a href="mailto:@Website.Value.SupportEmail">@Website.Value.SupportEmail</a>.</p>}
+        @if(!string.IsNullOrWhiteSpace(Website.Value.SupportUrl)){<p><a href="@Website.Value.SupportUrl" rel="noopener noreferrer" target="_blank">Mở kênh hỗ trợ →</a></p>}
+    </div>
+    <a class="cd-button cd-button--dark" asp-action="Index" asp-fragment="mo-album">Mở album của tôi ↗</a>
+    <a class="cd-button" asp-action="Privacy">Quyền riêng tư ↗</a>
+</section>
