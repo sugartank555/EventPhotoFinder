@@ -7,6 +7,8 @@ namespace EventPhotoFinder.Areas.Photographer.Controllers;
 public class GoiDichVuController(UngDungDbContext db, PhotographerAlbumService albums) : CoSoThoAnhController(db)
 {
     [HttpGet] public async Task<IActionResult> Index(CancellationToken ct) => View(new GoiDichVuVM {
+        CacGoiDangMo = (await Db.GoiDichVus.AsNoTracking().Where(x => x.DangHoatDong).ToListAsync(ct))
+            .OrderBy(x => x.GiaDichVu == null).ThenBy(x => x.GiaDichVu).ThenBy(x => x.Id).ToList(),
         Goi = await albums.ActivePlanAsync(StudioId, ct), AlbumThangNay = await albums.MonthlyCountAsync(StudioId, ct),
         AlbumHoatDong=await albums.Quotas.ActiveAlbumCountAsync(StudioId,ct),
         SuDungThang=await albums.Quotas.UsageAsync(StudioId,ct),

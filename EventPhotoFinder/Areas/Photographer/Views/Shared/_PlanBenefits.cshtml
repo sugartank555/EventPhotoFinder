@@ -1,0 +1,14 @@
+@model GoiDichVu
+@using EventPhotoFinder.Services.Photographer
+<dl class="photographer-plan-specs">
+    <div><dt>Giá trọn thời hạn gói</dt><dd>@PlanDisplay.Price(Model.GiaDichVu)</dd></div>
+    <div><dt>Thời hạn gói</dt><dd>@PlanDisplay.Count(Model.SoNgayHieuLuc) ngày</dd></div>
+    <div><dt>Số album mỗi tháng</dt><dd>@PlanDisplay.Count(Model.SoAlbumToiDaMoiThang)</dd></div>
+    <div><dt>Album hoạt động cùng lúc</dt><dd>@PlanDisplay.Count(Model.SoAlbumHoatDongToiDa)</dd></div>
+    <div><dt>Tổng dung lượng studio</dt><dd>@PlanDisplay.Storage(Model.DungLuongToiDaBytes)</dd></div>
+    <div><dt>Số ảnh tối đa / album</dt><dd>@PlanDisplay.Count(Model.SoAnhToiDaMoiAlbum)</dd></div>
+    <div><dt>Số ngày lưu tối đa</dt><dd>@PlanDisplay.Count(Model.SoNgayLuuToiDa) ngày</dd></div>
+    <div><dt>Tìm khuôn mặt</dt><dd>@(Model.ChoPhepTimKhuonMat ? "Có hỗ trợ" : "Không hỗ trợ")</dd></div>
+    <div><dt>Quét ảnh khuôn mặt / tháng</dt><dd>@(Model.ChoPhepTimKhuonMat ? PlanDisplay.Count(Model.SoAnhQuetKhuonMatMoiThang) : "Không hỗ trợ")</dd></div>
+    <div><dt>Tìm bằng selfie / tháng</dt><dd>@(Model.ChoPhepTimKhuonMat ? PlanDisplay.Count(Model.SoLuotTimKhuonMatMoiThang) : "Không hỗ trợ")</dd></div>
+</dl>

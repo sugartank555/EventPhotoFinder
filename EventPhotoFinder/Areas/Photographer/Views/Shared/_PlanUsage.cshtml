@@ -1,13 +1,14 @@
 @model GoiDichVuVM
 @using EventPhotoFinder.Services.Photographer
 @if(Model.Goi!=null){var p=Model.Goi.GoiDichVu;
-<section class="panel mb-4" aria-labelledby="plan-usage-title"><h2 id="plan-usage-title">Hạn mức và quyền lợi đã cấp</h2>
-<p><strong>@PlanDisplay.Price(p.GiaDichVu)</strong> / @p.SoNgayHieuLuc ngày theo cấu hình gói khi cấp. Thời điểm hết hạn thực tế hiển thị bên trên.</p>
+<section class="panel mb-4" aria-labelledby="plan-usage-title"><h2 id="plan-usage-title">Mức sử dụng của studio</h2>
+<p>Đối chiếu mức sử dụng với hạn mức của gói đã cấp.</p>
 <dl class="plan-usage-grid">
-    <div><dt>Album hoạt động</dt><dd>@Model.AlbumHoatDong / @PlanDisplay.Count(p.SoAlbumHoatDongToiDa)</dd></div>
+    <div><dt>Album đã tạo tháng này</dt><dd>@PlanDisplay.Count(Model.AlbumThangNay) / @PlanDisplay.Count(p.SoAlbumToiDaMoiThang)</dd></div>
+    <div><dt>Album hoạt động cùng lúc</dt><dd>@PlanDisplay.Count(Model.AlbumHoatDong) / @PlanDisplay.Count(p.SoAlbumHoatDongToiDa)</dd></div>
     <div><dt>Dung lượng studio</dt><dd>@PlanDisplay.Storage(Model.DungLuongDaDung) / @PlanDisplay.Storage(p.DungLuongToiDaBytes)</dd></div>
-    <div><dt>Ảnh đã quét tháng này</dt><dd>@Model.SuDungThang.SoAnhQuet.ToString("N0") / @PlanDisplay.Count(p.SoAnhQuetKhuonMatMoiThang)</dd></div>
-    <div><dt>Lượt tìm tháng này</dt><dd>@Model.SuDungThang.SoLuotTim.ToString("N0") / @PlanDisplay.Count(p.SoLuotTimKhuonMatMoiThang)</dd></div>
+    <div><dt>Quét ảnh khuôn mặt tháng này</dt><dd>@PlanDisplay.Count(Model.SuDungThang.SoAnhQuet) / @(p.ChoPhepTimKhuonMat ? PlanDisplay.Count(p.SoAnhQuetKhuonMatMoiThang) : "Không hỗ trợ")</dd></div>
+    <div><dt>Tìm bằng selfie tháng này</dt><dd>@PlanDisplay.Count(Model.SuDungThang.SoLuotTim) / @(p.ChoPhepTimKhuonMat ? PlanDisplay.Count(p.SoLuotTimKhuonMatMoiThang) : "Không hỗ trợ")</dd></div>
 </dl>
 @if(!Model.DaDoiSoatDungLuong){<p class="text-warning">Dung lượng ảnh cũ chưa được đối soát đầy đủ. Liên hệ quản trị viên trước khi áp dụng giới hạn dung lượng.</p>}
 <p class="small muted">Hạn mức tháng đặt lại vào đầu tháng theo giờ Việt Nam, không đặt lại khi đổi gói. Dung lượng chỉ được giải phóng sau khi tệp được dọn thành công. Lượt quét lại và lượt tìm không có kết quả vẫn được tính.</p>

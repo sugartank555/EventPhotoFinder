@@ -104,6 +104,7 @@ public class ChiaSeVM
 }
 public class GoiDichVuVM
 {
+    public List<GoiDichVu> CacGoiDangMo { get; set; } = new();
     public int AlbumHoatDong { get; set; }
     public long DungLuongDaDung { get; set; }
     public bool DaDoiSoatDungLuong { get; set; }

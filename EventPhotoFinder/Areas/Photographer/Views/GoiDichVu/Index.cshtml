@@ -1,3 +1,67 @@
 @model GoiDichVuVM
-@{ViewData["Title"]="Gói dịch vụ";}
-<div class="page-heading"><div><span class="eyebrow">ĐỒNG HÀNH CÙNG STUDIO</span><h1>Gói dịch vụ của bạn</h1><p>Theo dõi tính năng, hạn mức và thời gian sử dụng.</p></div></div><div class="panel plan-panel mb-4">@if(Model.Goi == null){<h2>Chưa có gói dịch vụ còn hiệu lực</h2><p>Liên hệ quản trị viên để được gán hoặc gia hạn gói. Hiện chưa hỗ trợ thanh toán trực tuyến.</p>}else{var plan=Model.Goi.GoiDichVu;<span class="eyebrow">GÓI ĐANG SỬ DỤNG</span><h2>@plan.TenGoi</h2><p>@plan.MoTa</p><div class="metrics"><div class="metric"><span>Album tháng này</span><strong>@Model.AlbumThangNay / @plan.SoAlbumToiDaMoiThang</strong></div><div class="metric"><span>Ảnh tối đa / album</span><strong>@plan.SoAnhToiDaMoiAlbum.ToString("N0")</strong></div><div class="metric"><span>Thời gian lưu tối đa</span><strong>@plan.SoNgayLuuToiDa <small>ngày</small></strong></div><div class="metric"><span>Tìm khuôn mặt</span><strong>@(plan.ChoPhepTimKhuonMat ? "Có" : "Không")</strong></div></div><p>Hết hạn: @Model.Goi.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam). Liên hệ quản trị viên để đổi gói.</p>}</div><partial name="_PlanUsage" model="Model" /><div class="panel"><div class="section-heading"><h2>Lịch sử gói dịch vụ</h2><small>100 bản ghi gần nhất</small></div><div class="table-responsive"><table class="table"><thead><tr><th>Gói</th><th>Bắt đầu (VN)</th><th>Hết hạn (VN)</th><th>Trạng thái</th></tr></thead><tbody>@foreach(var sub in Model.LichSu){<tr><td>@EventPhotoFinder.Services.Photographer.PlanSnapshot.Effective(sub).TenGoi</td><td>@sub.NgayBatDau.AddHours(7).ToString("dd/MM/yyyy HH:mm")</td><td>@sub.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm")</td><td>@if(sub.TrangThai==TrangThaiDangKyGoi.HoatDong && sub.NgayHetHan<=DateTime.UtcNow){<span class="badge tone-secondary">Hết hạn</span>}else if(sub.TrangThai==TrangThaiDangKyGoi.HoatDong && sub.NgayBatDau>DateTime.UtcNow){<span class="badge tone-info">Chưa bắt đầu</span>}else{<partial name="_TrangThai" model="sub.TrangThai" />}</td></tr>}</tbody></table></div>@if(Model.LichSu.Count==0){<div class="empty"><h3>Chưa có lịch sử đăng ký gói</h3></div>}</div>
+@using EventPhotoFinder.Services.Photographer
+@{ ViewData["Title"] = "Gói dịch vụ"; }
+<div class="page-heading">
+    <div><span class="eyebrow">ĐỒNG HÀNH CÙNG STUDIO</span><h1>Gói dịch vụ của bạn</h1><p>Theo dõi quyền lợi, mức sử dụng và lựa chọn gói phù hợp.</p></div>
+    <a class="btn btn-primary" asp-controller="Chat" asp-action="Index">Liên hệ đổi hoặc gia hạn gói</a>
+</div>
+<section class="panel plan-panel mb-4" aria-labelledby="current-plan-title">
+    @if (Model.Goi == null)
+    {
+        <h2 id="current-plan-title">Chưa có gói dịch vụ còn hiệu lực</h2>
+        <p>Chọn gói bên dưới và liên hệ quản trị viên để được cấp hoặc gia hạn.</p>
+    }
+    else
+    {
+        var plan = Model.Goi.GoiDichVu;
+        <span class="eyebrow">GÓI ĐANG SỬ DỤNG</span><h2 id="current-plan-title">@plan.TenGoi</h2>
+        @if (!string.IsNullOrWhiteSpace(plan.MoTa)) { <p>@plan.MoTa</p> }
+        <div class="plan-dates"><span>Bắt đầu: <strong>@Model.Goi.NgayBatDau.AddHours(7).ToString("dd/MM/yyyy HH:mm")</strong></span><span>Hết hạn: <strong>@Model.Goi.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm")</strong></span><span>Giờ Việt Nam · UTC+7</span></div>
+        <partial name="_PlanBenefits" model="plan" />
+        <p class="small muted">Quyền lợi theo gói đã cấp cho studio. Cấu hình gói đang mở bán có thể khác với quyền lợi hiện tại của bạn.</p>
+    }
+</section>
+<partial name="_PlanUsage" model="Model" />
+<section class="mb-4" aria-labelledby="available-plans-title">
+    <div class="section-heading"><div><h2 id="available-plans-title">Các gói đang mở bán</h2><p>Giá và hạn mức theo cấu hình hiện tại của quản trị viên.</p></div></div>
+    @if (Model.CacGoiDangMo.Count == 0)
+    {
+        <div class="panel empty"><h3>Chưa có gói đang mở bán</h3><p>Liên hệ quản trị viên để được tư vấn.</p><a asp-controller="Chat" asp-action="Index">Chat hỗ trợ →</a></div>
+    }
+    else
+    {
+        <div class="photographer-plan-catalog">
+            @foreach (var plan in Model.CacGoiDangMo)
+            {
+                <article class="panel photographer-plan-card">
+                    <div><span class="eyebrow">GÓI DỊCH VỤ</span><h3>@plan.TenGoi</h3>
+                    @if (!string.IsNullOrWhiteSpace(plan.MoTa)) { <p class="muted">@plan.MoTa</p> }</div>
+                    <partial name="_PlanBenefits" model="plan" />
+                    <a class="btn btn-outline-primary" asp-controller="Chat" asp-action="Index">Tư vấn gói @plan.TenGoi →</a>
+                </article>
+            }
+        </div>
+    }
+    <p class="small muted mt-3">Liên hệ quản trị viên để mua hoặc đổi gói. Hiện chưa hỗ trợ thanh toán trực tuyến. Hạn mức bằng 0 nghĩa là không có dung lượng hoặc lượt tương ứng.</p>
+</section>
+<section class="panel" aria-labelledby="plan-history-title">
+    <div class="section-heading"><h2 id="plan-history-title">Lịch sử gói dịch vụ</h2><small>100 bản ghi gần nhất · giờ Việt Nam</small></div>
+    @if (Model.LichSu.Count == 0)
+    {
+        <div class="empty"><h3>Chưa có lịch sử đăng ký gói</h3></div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table"><thead><tr><th scope="col">Gói</th><th scope="col">Giá khi cấp</th><th scope="col">Bắt đầu (VN)</th><th scope="col">Hết hạn (VN)</th><th scope="col">Trạng thái</th></tr></thead><tbody>
+        @foreach (var sub in Model.LichSu)
+        {
+            var terms = PlanSnapshot.Effective(sub);
+            <tr><td>@terms.TenGoi</td><td>@PlanDisplay.Price(terms.GiaDichVu)</td><td>@sub.NgayBatDau.AddHours(7).ToString("dd/MM/yyyy HH:mm")</td><td>@sub.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm")</td><td>
+            @if (sub.TrangThai == TrangThaiDangKyGoi.HoatDong && sub.NgayHetHan <= DateTime.UtcNow) { <span class="badge tone-secondary">Hết hạn</span> }
+            else if (sub.TrangThai == TrangThaiDangKyGoi.HoatDong && sub.NgayBatDau > DateTime.UtcNow) { <span class="badge tone-info">Chưa bắt đầu</span> }
+            else { <partial name="_TrangThai" model="sub.TrangThai" /> }
+            </td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>
