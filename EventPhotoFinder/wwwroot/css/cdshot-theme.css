@@ -75,14 +75,17 @@ body:is(.cd-home,.cd-auth,.cd-studio,.cd-admin,.cd-shared,.cd-public) {
 :is(.cd-studio,.cd-admin) :is(.metric>strong,.metric-value) { font-weight: 500; font-variant-numeric: tabular-nums; }
 :is(.cd-studio,.cd-admin) :is(.studio-sidebar,.admin-sidebar) { background: var(--cd-paper); border-color: var(--cd-line); }
 :is(.cd-studio,.cd-admin) :is(.topbar,.admin-topbar) { background: #fffdfa; border-color: var(--cd-line); }
-.cd-studio .brand, .cd-admin .sidebar-brand a { font-size: 23px; font-weight: 700; letter-spacing: -.055em; }
+.cd-studio .brand, :is(.cd-admin,.cd-studio) .sidebar-brand a { font-size: 23px; font-weight: 700; letter-spacing: -.055em; }
 .cd-studio .brand b { font-weight: 700; }
 :is(.cd-studio,.cd-admin) :is(.brand small,.sidebar-brand small) { color: var(--cd-muted); font-size: 8px; letter-spacing: .12em; }
-.cd-studio .side-link, .cd-admin .sidebar-link { font-size: 13px; color: var(--cd-text); min-height: 44px; }
-.cd-studio .side-link.active, .cd-admin .sidebar-link.active { color: var(--cd-text); background: var(--cd-surface); border-radius: 4px; }
-.cd-studio .side-link:hover, .cd-admin .sidebar-link:hover { color: var(--cd-text); background: #eee9e1; }
+.cd-studio .side-link, :is(.cd-admin,.cd-studio) .sidebar-link { font-size: 13px; color: var(--cd-text); min-height: 44px; }
+.cd-studio .side-link.active, :is(.cd-admin,.cd-studio) .sidebar-link.active { color: var(--cd-text); background: var(--cd-surface); border-radius: 4px; }
+.cd-studio .side-link:hover, :is(.cd-admin,.cd-studio) .sidebar-link:hover { color: var(--cd-text); background: #eee9e1; }
 :is(.cd-studio,.cd-admin) :is(.sidebar-note,.sidebar-tip,.workspace,.workspace-label,.workspace-icon,.studio-monogram,.metric-icon,.info-chips>span) { background: #e7e3dc; color: var(--cd-muted); border-color: var(--cd-line); }
 :is(.cd-studio,.cd-admin) :is(.sidebar-note,.sidebar-tip) { border-radius: 4px; }
+.cd-studio .workspace-label>div { min-width: 0; flex: 1; }
+.cd-studio .workspace-label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-studio .workspace-label :is(.workspace-icon,.workspace-badge) { flex-shrink: 0; }
 :is(.cd-studio,.cd-admin) :is(.empty,.empty-state) { background: #f7f4ef; border-color: var(--cd-line); border-radius: 4px; }
 :is(.cd-studio,.cd-admin) :is(.empty h3,.empty p,.empty-state p,.album-body small,.album-body p,.studio-footer,.admin-footer) { color: var(--cd-muted); }
 .cd-studio .album-card { border-radius: 6px; border-color: var(--cd-line); background: #fffdfa; box-shadow: none; }
