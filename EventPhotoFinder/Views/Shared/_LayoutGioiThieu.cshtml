@@ -29,6 +29,8 @@
         <nav aria-label="Điều hướng cuối trang"><a href="/#nguoi-tham-du">Dành cho người tham dự</a><a href="/#goi-dich-vu">Gói dịch vụ</a><a href="/#tinh-nang">Dành cho nhiếp ảnh gia</a><a href="/#cach-hoat-dong">Cách hoạt động</a><a href="/#cau-hoi">Câu hỏi thường gặp</a><a asp-area="" asp-controller="Home" asp-action="Support">Hỗ trợ</a></nav>
         <div class="cd-footer-contact"><p class="cd-kicker">LIÊN HỆ</p><p>Cần liên kết hoặc mật khẩu album?<br>Liên hệ nhiếp ảnh gia hoặc ban tổ chức<br>sự kiện của bạn.</p><a asp-area="" asp-controller="TaiKhoan" asp-action="DangNhap">Đăng nhập nhiếp ảnh gia <span aria-hidden="true">↗</span></a></div>
     </div><a class="cd-footer-brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="CDShot — Về trang chủ"><img src="~/images/cdshot-logo.svg" asp-append-version="true" alt="" width="100" height="100"><span>CDShot</span><span class="cd-footer-arrow" aria-hidden="true">↗</span></a><div class="cd-footer-bottom"><span>© @DateTime.UtcNow.Year CDShot</span><a asp-area="" asp-controller="Home" asp-action="Privacy">Quyền riêng tư</a><span>Ảnh minh họa: Unsplash</span><a href="#noi-dung">Về đầu trang ↑</a></div></div></footer>
+    <partial name="_PublicChatLauncher" />
+    <script src="~/js/public-contact.js" asp-append-version="true" defer></script>
     <script src="~/lib/lenis/lenis.min.js" asp-append-version="true" defer></script>
     <script src="~/lib/gsap/gsap.min.js" asp-append-version="true" defer></script>
     <script src="~/js/home-motion.js" asp-append-version="true" defer></script>

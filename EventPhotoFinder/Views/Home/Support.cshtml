@@ -14,7 +14,8 @@
         <h2>Muốn gỡ ảnh hoặc xử lý dữ liệu khuôn mặt?</h2><p>Liên hệ studio gửi album, nêu sự kiện và tên tệp ảnh cần xử lý. Giữ liên kết album, mật khẩu và ảnh cá nhân trong kênh riêng. Không cần gửi mật khẩu tài khoản của bạn.</p>
         @if(!string.IsNullOrWhiteSpace(Website.Value.PrivacyEmail)){<p>Tiếp nhận yêu cầu dữ liệu: <a href="mailto:@Website.Value.PrivacyEmail">@Website.Value.PrivacyEmail</a>.</p>}
         <h2>Dành cho studio</h2><p>Mở Tiến trình xử lý để xem mã lỗi, nguyên nhân và hướng dẫn khắc phục trước khi thử lại. Sử dụng chat hỗ trợ trong tài khoản để trao đổi với quản trị viên.</p>
-        @if(!string.IsNullOrWhiteSpace(Website.Value.SupportEmail)){<p>Email hỗ trợ: <a href="mailto:@Website.Value.SupportEmail">@Website.Value.SupportEmail</a>.</p>}
+        <h2>Tư vấn mua gói dịch vụ</h2><p>Trao đổi về nhu cầu lưu ảnh, số album và tìm khuôn mặt để chọn gói phù hợp.</p>
+        <partial name="_ContactOptions" model='@string.Empty' />
         @if(!string.IsNullOrWhiteSpace(Website.Value.SupportUrl)){<p><a href="@Website.Value.SupportUrl" rel="noopener noreferrer" target="_blank">Mở kênh hỗ trợ →</a></p>}
     </div>
     <a class="cd-button cd-button--dark" asp-action="Index" asp-fragment="mo-album">Mở album của tôi ↗</a>

@@ -14,7 +14,10 @@
             <div><dt>Tìm khuôn mặt</dt><dd>@(plan.FaceSearch?"Có hỗ trợ":"Không hỗ trợ")</dd></div>
             @if(plan.FaceSearch){<div><dt>Quét ảnh / tháng</dt><dd>@PlanDisplay.Count(plan.ScanPhotosPerMonth)</dd></div><div><dt>Tìm bằng selfie / tháng</dt><dd>@PlanDisplay.Count(plan.SearchesPerMonth)</dd></div>}
         </dl>
-        <a class="cd-button cd-button--dark" asp-area="" asp-controller="Home" asp-action="Support">Tư vấn gói @plan.Name <span aria-hidden="true">↗</span></a>
+        <details class="cd-plan-contact" data-contact-disclosure>
+            <summary class="cd-button cd-button--dark">Tư vấn mua gói @plan.Name <span class="cd-contact-chevron" aria-hidden="true">+</span></summary>
+            <partial name="_ContactOptions" model="plan.Name" />
+        </details>
     </article>
 }
 </div>

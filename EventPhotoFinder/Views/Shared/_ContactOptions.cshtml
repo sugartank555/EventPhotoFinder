@@ -1,0 +1,15 @@
+@model string
+@inject Microsoft.Extensions.Options.IOptions<EventPhotoFinder.Options.WebsiteOptions> Website
+@{
+    var email = string.IsNullOrWhiteSpace(Website.Value.SupportEmail) ? "support.cdshot@gmail.com" : Website.Value.SupportEmail;
+    var chatUrl = User.IsInRole("QuanTriVien")
+        ? Url.Action("Index", "Chat", new { area = "Admin" })
+        : Url.Action("Index", "Chat", new { area = "Photographer" });
+    if (User.Identity?.IsAuthenticated != true)
+        chatUrl = Url.Action("DangNhap", "TaiKhoan", new { area = "", returnUrl = chatUrl });
+    var subject = string.IsNullOrWhiteSpace(Model) ? "Tư vấn dịch vụ CDShot" : $"Tư vấn mua gói {Model} — CDShot";
+}
+<div class="cd-contact-options">
+    <a href="@chatUrl"><strong>Tư vấn online qua live chat <span aria-hidden="true">↗</span></strong><small>@(User.Identity?.IsAuthenticated == true ? "Trao đổi với quản trị viên về gói phù hợp." : "Đăng nhập tài khoản studio để bắt đầu trò chuyện.")</small></a>
+    <a href="mailto:@(email)?subject=@Uri.EscapeDataString(subject)"><strong>Liên hệ qua email <span aria-hidden="true">↗</span></strong><small>@email</small></a>
+</div>

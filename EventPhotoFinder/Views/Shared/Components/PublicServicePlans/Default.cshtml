@@ -12,6 +12,10 @@ else
         <h3>@(Model.Unavailable ? "Tạm chưa tải được danh sách gói." : "Danh sách gói đang được cập nhật.")</h3>
         <p class="cd-copy">Liên hệ quản trị viên để được tư vấn hạn mức album, số ảnh, thời gian lưu và tính năng tìm khuôn mặt phù hợp với nhu cầu của bạn.</p>
         <span class="cd-plan-price">Liên hệ báo giá</span>
+        <details class="cd-plan-contact" data-contact-disclosure>
+            <summary class="cd-button cd-button--dark">Tư vấn chọn gói <span class="cd-contact-chevron" aria-hidden="true">+</span></summary>
+            <partial name="_ContactOptions" model='@string.Empty' />
+        </details>
     </div>
 }
 <div class="cd-pricing-bottom">
