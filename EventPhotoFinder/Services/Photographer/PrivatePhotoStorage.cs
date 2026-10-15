@@ -37,9 +37,22 @@ public sealed class PrivatePhotoStorage
         }
         return full;
     }
+    public async Task<IReadOnlyList<StoredObject>> ListAsync(string prefix,CancellationToken ct)
+    {
+        if(RemoteEnabled)return await _remote!.ListAsync(prefix,ct);
+        if(_remote?.RequiresRemoteCleanup==true)throw new PhotographerException("R2 đang tắt; bật lại trước khi đối soát dung lượng.");
+        var folder=Resolve(prefix.TrimEnd('/')) ?? throw new IOException("Đường dẫn đối soát không hợp lệ.");
+        if(!Directory.Exists(folder))return [];
+        return Directory.EnumerateFiles(folder,"*",new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint})
+            .Where(p=>!p.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase))
+            .Select(p=>new StoredObject(Path.GetRelativePath(_root,p).Replace('\\','/'),new FileInfo(p).Length)).ToList();
+    }
     public async Task WriteAsync(string relative,byte[] bytes,CancellationToken ct)
     {
         await RequireWritableAlbumAsync(relative,ct);
+        using var quotaScope=_scopes?.CreateScope();
+        var quota=quotaScope?.ServiceProvider.GetRequiredService<StorageQuotaService>();
+        var lease=quota==null?null:await quota.ReserveAsync(relative,bytes.LongLength,ct);
         using var measurement = EventPhotoFinder.Services.GoogleDrive.PhotoPipelineMetrics.Measure("storage.write");
         var path=Resolve(relative) ?? throw new IOException("Đường dẫn ảnh không hợp lệ.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -51,6 +64,7 @@ public sealed class PrivatePhotoStorage
             try {await RequireWritableAlbumAsync(relative,deadline.Token);}
             catch {if(RemoteEnabled)await _remote!.DeleteAsync(relative,ct);throw;}
             File.Move(temp,path,true);
+            if(quota!=null)await quota.CompleteAsync(lease,deadline.Token);
         }
         finally {if(File.Exists(temp))File.Delete(temp);}
     }
@@ -76,7 +90,16 @@ public sealed class PrivatePhotoStorage
     {
         var path=Resolve(relative);if(path==null || !RemoteEnabled)return null;
         var url=await _remote!.GetUrlAsync(relative!,downloadName,ct);
-        if(url==null && File.Exists(path)){await _remote.UploadAsync(relative!,path,ct);url=await _remote.GetUrlAsync(relative!,downloadName,ct);}
+        if(url==null && File.Exists(path)){
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromMinutes(4));
+            using var quotaScope=_scopes?.CreateScope();var quota=quotaScope?.ServiceProvider.GetRequiredService<StorageQuotaService>();
+            StorageLease? lease;
+            try {lease=quota==null?null:await quota.ReserveAsync(relative!,new FileInfo(path).Length,deadline.Token);}
+            catch(PlanLimitException){return null;} // Existing local copies remain readable without creating another cloud object.
+            await _remote.UploadAsync(relative!,path,deadline.Token);
+            if(quota!=null)await quota.CompleteAsync(lease,deadline.Token);
+            url=await _remote.GetUrlAsync(relative!,downloadName,ct);
+        }
         return url;
     }
     private async Task RequireWritableAlbumAsync(string relative,CancellationToken ct)
@@ -103,12 +126,16 @@ public sealed class PrivatePhotoStorage
             }
             Directory.Delete(directory,true);
         }
+        using var quotaScope=_scopes?.CreateScope();
+        if(quotaScope!=null)await quotaScope.ServiceProvider.GetRequiredService<StorageQuotaService>().RemoveAsync(null,albumId,ct);
     }
     public async Task DeleteAsync(string? relative,CancellationToken ct=default)
     {
         var path=Resolve(relative);if(path==null)return;
         if(RemoteEnabled)await _remote!.DeleteAsync(relative!,ct);
         File.Delete(path);
+        using var quotaScope=_scopes?.CreateScope();
+        if(quotaScope!=null)await quotaScope.ServiceProvider.GetRequiredService<StorageQuotaService>().RemoveAsync(relative,null,ct);
     }
     // Remove only the disposable local copy; the authoritative object remains in R2.
     public void EvictLocalPath(string path)
@@ -170,7 +197,7 @@ public sealed class PrivatePhotoStorage
         catch (UnauthorizedAccessException ex) { _logger.LogWarning(ex, "Không có quyền dọn logo cũ của studio {StudioId}", studioId); }
     }
 }
-public sealed class PhotographerException(string message) : Exception(message);
+public class PhotographerException(string message) : Exception(message);
 
 
 

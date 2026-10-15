@@ -11,14 +11,14 @@ public sealed class SelfieAnalysis : IDisposable
     public IReadOnlyList<DetectedFace> Faces { get; }
     private SelfieAnalysis(IReadOnlyList<DetectedFace> faces) => Faces = faces;
 
-    public static async Task<SelfieAnalysis> CreateAsync(IFormFile? file, IFaceEngine engine, CancellationToken ct)
+    public static async Task<SelfieAnalysis> CreateAsync(IFormFile? file, IFaceEngine engine, CancellationToken ct,Func<Task>? beginSearch=null)
     {
         if (!await slots.WaitAsync(0, ct)) throw new FaceException("Máy chủ đang xử lý các lượt tìm khác. Vui lòng thử lại sau.");
-        try { return await AnalyzeAsync(file, engine, ct); }
+        try { return await AnalyzeAsync(file, engine, ct,beginSearch); }
         catch { slots.Release(); throw; }
     }
 
-    private static async Task<SelfieAnalysis> AnalyzeAsync(IFormFile? file, IFaceEngine engine, CancellationToken ct)
+    private static async Task<SelfieAnalysis> AnalyzeAsync(IFormFile? file, IFaceEngine engine, CancellationToken ct,Func<Task>? beginSearch)
     {
         if (file == null || file.Length <= 0 || file.Length > MaxBytes)
             throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 200 MB.");
@@ -36,6 +36,7 @@ public sealed class SelfieAnalysis : IDisposable
                 await buffer.WriteAsync(chunk.AsMemory(0, n), ct);
             }
             bytes = buffer.ToArray();
+            if(beginSearch!=null)await beginSearch();
             return new SelfieAnalysis(await engine.AnalyzeBytesAsync(bytes, ct));
         }
         finally

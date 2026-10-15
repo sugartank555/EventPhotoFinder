@@ -19,6 +19,7 @@ public sealed class R2Options
 }
 public interface IRemotePhotoStore
 {
+    Task<IReadOnlyList<StoredObject>> ListAsync(string prefix,CancellationToken ct) => Task.FromException<IReadOnlyList<StoredObject>>(new NotSupportedException("Kho lưu trữ chưa hỗ trợ đối soát."));
     bool Enabled {get;}
     bool RequiresRemoteCleanup => Enabled;
     Task UploadAsync(string relative,string localPath,CancellationToken ct);
@@ -27,6 +28,7 @@ public interface IRemotePhotoStore
     Task DeleteAsync(string relative,CancellationToken ct);
     Task DeleteAlbumAsync(int albumId,CancellationToken ct);
 }
+public sealed record StoredObject(string Path,long Bytes);
 public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
 {
     private readonly R2Options _options;private readonly IAmazonS3? _client;
@@ -126,6 +128,25 @@ public sealed class R2PhotoStore:IRemotePhotoStore,IDisposable
         }
     }
     public async Task DeleteAsync(string relative,CancellationToken ct){if(Enabled){var key=ObjectKey(relative);_knownObjects.Remove(key);await _client!.DeleteObjectAsync(new DeleteObjectRequest{BucketName=_options.BucketName,Key=key},ct);}}
+    public async Task<IReadOnlyList<StoredObject>> ListAsync(string relativePrefix,CancellationToken ct)
+    {
+        if(!Enabled)throw new InvalidOperationException("R2 đang tắt, không thể đối soát cloud.");
+        var marker=ObjectKey(relativePrefix+"listing");var prefix=marker[..^7];
+        var rootLength=prefix.Length-relativePrefix.Length;
+        var result=new List<StoredObject>();string? token=null;var seen=new HashSet<string>();
+        do{
+            var page=await _client!.ListObjectsV2Async(new ListObjectsV2Request{BucketName=_options.BucketName,Prefix=prefix,ContinuationToken=token,MaxKeys=1000},ct);
+            foreach(var item in page.S3Objects??[]){
+                if(!item.Key.StartsWith(prefix,StringComparison.Ordinal))throw new IOException("Object nằm ngoài phạm vi đối soát.");
+                if(item.Key.EndsWith('/'))continue;
+                if(!item.Size.HasValue || item.Size<0)throw new IOException("R2 chưa cung cấp kích thước tệp để đối soát.");
+                result.Add(new(item.Key[rootLength..],item.Size.Value));
+            }
+            token=page.IsTruncated==true?page.NextContinuationToken:null;
+            if(page.IsTruncated==true && (string.IsNullOrEmpty(token) || !seen.Add(token)))throw new IOException("Phân trang đối soát R2 không hợp lệ.");
+        }while(token!=null);
+        return result;
+    }
     public static string Mime(string path)=>Path.GetExtension(path).ToLowerInvariant() switch{".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".webp"=>"image/webp",_=>throw new InvalidOperationException("Loại ảnh không hỗ trợ.")};
     public void Dispose(){_knownObjects.Dispose();_client?.Dispose();}
 }

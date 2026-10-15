@@ -47,7 +47,7 @@ public sealed class KhuonMatController(UngDungDbContext db,FaceIndexService inde
         {
             try
             {
-                using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct);
+                using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct,()=>plans.Quotas.ConsumeFaceAsync(StudioId,false,ct));
                 var faces=analysis.Faces;
                 if(faces.Count==0)throw new FaceException("Không thấy khuôn mặt rõ trong ảnh. Chọn ảnh rõ mặt, đủ sáng.");
                 var scores=new Dictionary<int,float>();
@@ -69,7 +69,7 @@ public sealed class KhuonMatController(UngDungDbContext db,FaceIndexService inde
                 model.MaKetQua=results.Save(result,expires,best.Length);
                 await FillResultsAsync(model,result,1,ct);
             }
-            catch(FaceException ex){ModelState.AddModelError("",ex.Message);}
+            catch(Exception ex)when(ex is FaceException or PlanLimitException){ModelState.AddModelError("",ex.Message);}
         }
         await FillAsync(model,ct);return View("Index",model);
     }

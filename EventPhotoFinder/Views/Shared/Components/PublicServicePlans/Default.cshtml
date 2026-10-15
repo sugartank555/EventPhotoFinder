@@ -3,25 +3,7 @@
 @{ var culture = CultureInfo.GetCultureInfo("vi-VN"); }
 @if (Model.Plans.Count > 0)
 {
-    <div class="cd-plan-catalog" data-reveal>
-        <table class="cd-plan-table">
-            <caption class="cd-visually-hidden">Các gói dịch vụ đang hoạt động của CDShot</caption>
-            <thead><tr><th scope="col">Gói dịch vụ</th><th scope="col">Album / tháng</th><th scope="col">Ảnh / album</th><th scope="col">Lưu tối đa</th><th scope="col">Tìm khuôn mặt</th><th scope="col">Giá dịch vụ</th></tr></thead>
-            <tbody>
-            @foreach (var plan in Model.Plans)
-            {
-                <tr>
-                    <th scope="row"><strong>@plan.Name</strong>@if (!string.IsNullOrWhiteSpace(plan.Description)) { <p>@plan.Description</p> }</th>
-                    <td data-label="Album / tháng">@plan.AlbumsPerMonth.ToString("N0", culture)</td>
-                    <td data-label="Ảnh / album">@plan.PhotosPerAlbum.ToString("N0", culture)</td>
-                    <td data-label="Lưu tối đa">@plan.StorageDays.ToString("N0", culture) ngày</td>
-                    <td data-label="Tìm khuôn mặt">@(plan.FaceSearch ? "Có hỗ trợ" : "Không hỗ trợ")</td>
-                    <td class="cd-plan-price" data-label="Giá dịch vụ">Liên hệ báo giá</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
+    <partial name="_PlanCards" model="Model" />
 }
 else
 {

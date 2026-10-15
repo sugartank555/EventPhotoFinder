@@ -20,7 +20,8 @@ public sealed class PublicServicePlansViewComponent(UngDungDbContext db, ILogger
                 .Where(plan => plan.DangHoatDong)
                 .OrderBy(plan => plan.SoAlbumToiDaMoiThang).ThenBy(plan => plan.Id)
                 .Select(plan => new PublicServicePlan(plan.TenGoi, plan.MoTa, plan.SoAlbumToiDaMoiThang,
-                    plan.SoAnhToiDaMoiAlbum, plan.SoNgayLuuToiDa, plan.ChoPhepTimKhuonMat))
+                    plan.SoAnhToiDaMoiAlbum, plan.SoNgayLuuToiDa, plan.ChoPhepTimKhuonMat,plan.GiaDichVu,plan.SoNgayHieuLuc,
+                    plan.DungLuongToiDaBytes,plan.SoAlbumHoatDongToiDa,plan.SoAnhQuetKhuonMatMoiThang,plan.SoLuotTimKhuonMatMoiThang))
                 .ToListAsync(timeout.Token);
             return View(new PublicServicePlansViewModel { Plans = plans });
         }

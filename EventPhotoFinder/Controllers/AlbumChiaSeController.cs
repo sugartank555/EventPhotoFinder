@@ -50,7 +50,7 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
             if(!dongY)throw new FaceException("Vui lòng xác nhận quyền sử dụng ảnh khuôn mặt.");
             if((await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat!=true)throw new FaceException("Album hiện chưa hỗ trợ tìm ảnh bằng khuôn mặt.");
             if(selfie==null || selfie.Length<=0 || selfie.Length>20L*1024*1024)throw new FaceException("Chọn ảnh JPEG/PNG, tối đa 20 MB.");
-            using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct);
+            using var analysis=await SelfieAnalysis.CreateAsync(selfie,engine,ct,()=>plans.Quotas.ConsumeFaceAsync(album.StudioId,false,ct));
             var faces=analysis.Faces;
             if(faces.Count==0)throw new FaceException("Chưa tìm thấy mặt rõ nét. Hãy chọn ảnh đủ sáng, giữ đủ trán và cằm.");
             var scores=new Dictionary<int,float>();
@@ -64,7 +64,7 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
             if(fresh.NgayCapNhat!=album.NgayCapNhat)throw new FaceException("Album đã thay đổi trong lúc lọc. Vui lòng thử lại.");
             grant=access.Create(fresh,scores.OrderByDescending(s=>s.Value).ThenBy(s=>s.Key).Select(s=>s.Key).ToArray(),true);
             access.Write(HttpContext,fresh,token,grant);return RedirectToAction(nameof(Index),new{token,filtered=true});
-        }catch(FaceException ex){error=ex.Message;}
+        }catch(Exception ex)when(ex is FaceException or PlanLimitException){error=ex.Message;}
         return View("Index",await BuildAsync(album,token,grant,1,error,ct));
     }
     [HttpPost("xoa-ket-qua")]

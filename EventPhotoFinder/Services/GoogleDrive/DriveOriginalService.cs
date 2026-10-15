@@ -44,7 +44,8 @@ public sealed class DriveOriginalService(IGoogleDriveClient drive, PrivatePhotoS
             var path = storage.Resolve(prefix + (codec.EncodedFormat == SKEncodedImageFormat.Png ? ".png" : ".jpg"))
                 ?? throw new DriveException("STORAGE_PATH", "Không truy cập được thư mục lưu ảnh gốc.");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await storage.WriteAsync(prefix + (codec.EncodedFormat == SKEncodedImageFormat.Png ? ".png" : ".jpg"),bytes,ct);
+            try {await storage.WriteAsync(prefix + (codec.EncodedFormat == SKEncodedImageFormat.Png ? ".png" : ".jpg"),bytes,ct);}
+            catch(PlanLimitException ex){throw new DriveException("PLAN_STORAGE",ex.Message);}
             return path;
         }
     }

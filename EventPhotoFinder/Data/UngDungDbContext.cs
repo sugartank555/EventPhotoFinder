@@ -21,10 +21,20 @@ public class UngDungDbContext : DbContext
     public DbSet<HinhAnh> HinhAnhs => Set<HinhAnh>();
     public DbSet<KhuonMatAnh> KhuonMatAnhs => Set<KhuonMatAnh>();
     public DbSet<CongViecNen> CongViecNens => Set<CongViecNen>();
+    public DbSet<SuDungGoiThang> SuDungGoiThangs => Set<SuDungGoiThang>();
+    public DbSet<TepLuuTru> TepLuuTrus => Set<TepLuuTru>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<GoiDichVu>().Property(x=>x.GiaDichVu).HasPrecision(18,0);
+        modelBuilder.Entity<GoiDichVu>().Property(x=>x.SoNgayHieuLuc).HasDefaultValue(30);
+        modelBuilder.Entity<SuDungGoiThang>().ToTable("SuDungGoiThang").HasKey(x=>new{x.StudioId,x.Thang});
+        modelBuilder.Entity<SuDungGoiThang>().HasOne<Studio>().WithMany().HasForeignKey(x=>x.StudioId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TepLuuTru>().ToTable("TepLuuTru").HasKey(x=>x.DuongDan);
+        modelBuilder.Entity<TepLuuTru>().HasIndex(x=>x.StudioId);
+        modelBuilder.Entity<TepLuuTru>().HasIndex(x=>x.AlbumId);
+        modelBuilder.Entity<TepLuuTru>().HasOne<Studio>().WithMany().HasForeignKey(x=>x.StudioId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<TinNhanChat>(chat =>
         {
             chat.ToTable("TinNhanChat");

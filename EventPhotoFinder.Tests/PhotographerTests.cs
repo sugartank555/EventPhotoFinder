@@ -353,10 +353,11 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             services.AddScoped<PhotographerAlbumService>(); services.AddScoped<ShareLinkService>(); services.AddSingleton<PrivatePhotoStorage>();
             services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();
             services.AddSingleton<PhotoResultStore>();
+            services.AddScoped<StorageQuotaService>();
             services.AddRateLimiter(EventPhotoFinder.Services.AccountRateLimits.Configure);
             services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("visitor-actions",context=>System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("test",_=>new System.Threading.RateLimiting.FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});
             services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", _ => {}).AddCookie(CookieAuthenticationDefaults.AuthenticationScheme);
-            services.AddAuthorization(o => o.AddPolicy("ChiThoAnh", p => p.RequireAuthenticatedUser().RequireRole("ThoAnh")));
+            services.AddAuthorization(o => {o.AddPolicy("ChiThoAnh", p => p.RequireAuthenticatedUser().RequireRole("ThoAnh"));o.AddPolicy("ChiQuanTriVien",p=>p.RequireAuthenticatedUser().RequireRole("QuanTriVien"));});
         }).Configure(app => {
             app.Use(async(context,next)=>{EventPhotoFinder.Services.ResponseSecurity.Apply(context);await next();});
             app.UseRouting(); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
@@ -567,7 +568,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
 }
 public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options,logger,encoder)
 {
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(Request.Headers.ContainsKey("X-Anonymous") ? AuthenticateResult.NoResult() : AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,"1"),new Claim(ClaimTypes.Name,"Studio A"),new Claim(ClaimTypes.Role,"ThoAnh"),new Claim("AuthVersion","1")},"Test")),"Test")));
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(Request.Headers.ContainsKey("X-Anonymous") ? AuthenticateResult.NoResult() : AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,"1"),new Claim(ClaimTypes.Name,"Studio A"),new Claim(ClaimTypes.Role,Request.Headers.ContainsKey("X-TestAdmin")?"QuanTriVien":"ThoAnh"),new Claim("AuthVersion","1")},"Test")),"Test")));
 }
 
 

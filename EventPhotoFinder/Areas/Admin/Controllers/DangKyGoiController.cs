@@ -14,7 +14,7 @@ public class DangKyGoiForm
     [Range(1, int.MaxValue)] public int StudioId { get; set; }
     [Range(1, int.MaxValue)] public int GoiDichVuId { get; set; }
     [Required] public DateTime NgayBatDau { get; set; } = DateTime.UtcNow;
-    [Required] public DateTime NgayHetHan { get; set; } = DateTime.UtcNow.AddDays(30);
+    public DateTime? NgayHetHan { get; set; }
 }
 
 [Area("Admin")]
@@ -44,12 +44,20 @@ public class DangKyGoiController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> GanGoi(DangKyGoiForm form, CancellationToken ct)
     {
-        if (form.NgayBatDau.Kind != DateTimeKind.Utc || form.NgayHetHan.Kind != DateTimeKind.Utc)
+        if (form.NgayBatDau.Kind != DateTimeKind.Utc || form.NgayHetHan?.Kind != DateTimeKind.Utc)
         {
             // Form HTML không truyền DateTimeKind; quy ước người nhập dùng UTC.
             form.NgayBatDau = DateTime.SpecifyKind(form.NgayBatDau, DateTimeKind.Utc);
-            form.NgayHetHan = DateTime.SpecifyKind(form.NgayHetHan, DateTimeKind.Utc);
+            if(form.NgayHetHan.HasValue)form.NgayHetHan=DateTime.SpecifyKind(form.NgayHetHan.Value,DateTimeKind.Utc);
         }
+        await using var tx=await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable,ct);
+        await EventPhotoFinder.Services.Photographer.PlanSnapshot.LockStudioAsync(_db,form.StudioId,ct);
+        var plan=await _db.GoiDichVus.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==form.GoiDichVuId && x.DangHoatDong,ct);
+        if(plan!=null && form.NgayBatDau.Year<=9980){
+            var maximum=form.NgayBatDau.AddDays(plan.SoNgayHieuLuc);
+            form.NgayHetHan??=maximum;
+            if(form.NgayHetHan>maximum)ModelState.AddModelError(nameof(form.NgayHetHan),"Thời gian cấp vượt số ngày hiệu lực của gói.");
+        }else if(form.NgayBatDau.Year>9980)ModelState.AddModelError(nameof(form.NgayBatDau),"Ngày bắt đầu không hợp lệ.");
         if (form.NgayHetHan <= form.NgayBatDau) ModelState.AddModelError(nameof(form.NgayHetHan), "Ngày hết hạn phải sau ngày bắt đầu.");
         if (!await _db.Studios.AnyAsync(x => x.Id == form.StudioId && x.NguoiDung.DangHoatDong, ct))
             ModelState.AddModelError(nameof(form.StudioId), "Studio không tồn tại hoặc đã bị khóa.");
@@ -77,10 +85,12 @@ public class DangKyGoiController : Controller
         _db.DangKyGois.Add(new DangKyGoi
         {
             StudioId = form.StudioId, GoiDichVuId = form.GoiDichVuId,
-            NgayBatDau = form.NgayBatDau, NgayHetHan = form.NgayHetHan,
+            NgayBatDau = form.NgayBatDau, NgayHetHan = form.NgayHetHan!.Value,
+            CauHinhGoi=EventPhotoFinder.Services.Photographer.PlanSnapshot.Capture(plan!),
             TrangThai = TrangThaiDangKyGoi.HoatDong
         });
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         TempData["ThongBao"] = "Đã gán gói dịch vụ.";
         return RedirectToAction(nameof(Index), new { studioId = form.StudioId });
     }

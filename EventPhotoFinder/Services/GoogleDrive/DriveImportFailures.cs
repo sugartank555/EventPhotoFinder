@@ -6,6 +6,7 @@ public static class DriveImportFailures
     public static DriveException Classify(Exception ex)
     {
         if(ex is DriveException known)return known;
+        if(ex is EventPhotoFinder.Services.Photographer.PlanLimitException)return new("PLAN_STORAGE",ex.Message);
         var cause=ex.GetBaseException();
         if(cause is UnauthorizedAccessException)return new("STORAGE_PERMISSION","Máy chủ không có quyền ghi thư mục ảnh. Cấp quyền Modify cho app pool ở thư mục data trên VPS.");
         if(cause is DllNotFoundException or BadImageFormatException)return new("IMAGE_RUNTIME","Máy chủ thiếu thư viện xử lý ảnh Windows x64 hoặc Visual C++ x64. Kiểm tra libSkiaSharp.dll và bộ cài Visual C++ trên VPS.");

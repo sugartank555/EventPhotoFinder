@@ -5,6 +5,8 @@ namespace EventPhotoFinder.Models;
 
 public class DangKyGoi
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(8000)]
+    public string? CauHinhGoi { get; set; }
     public int Id { get; set; }
 
     public int StudioId { get; set; }

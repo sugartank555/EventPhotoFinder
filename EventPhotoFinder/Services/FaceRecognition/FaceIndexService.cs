@@ -18,7 +18,12 @@ public sealed class FaceIndexService(UngDungDbContext db, DriveOriginalService o
         var plan=await plans.ActivePlanAsync(studioId,ct);
         if(plan?.GoiDichVu.ChoPhepTimKhuonMat!=true) throw new PhotographerException("Cần gói đang hoạt động có tìm khuôn mặt.");
         if(await db.CongViecNens.AnyAsync(x=>x.AlbumId==albumId && (x.TrangThai==TrangThaiCongViec.ChoXuLy || x.TrangThai==TrangThaiCongViec.DangChay),ct)) throw new PhotographerException("Album đang có tác vụ. Đợi tác vụ hoàn tất rồi quét khuôn mặt.");
-        if(!await db.HinhAnhs.AnyAsync(x=>x.AlbumId==albumId && x.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh,ct)) throw new PhotographerException("Chưa có ảnh nhập thành công để quét.");
+        var scanCount=await db.HinhAnhs.CountAsync(x=>x.AlbumId==albumId && x.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh,ct);
+        if(scanCount==0)throw new PhotographerException("Chưa có ảnh nhập thành công để quét.");
+        if(plan.GoiDichVu.SoAnhQuetKhuonMatMoiThang is int maxScans){
+            var used=(await plans.Quotas.UsageAsync(studioId,ct)).SoAnhQuet;
+            if(scanCount>Math.Max(0,maxScans-used))throw new PlanLimitException("Số lượt quét còn lại không đủ để quét lại toàn bộ album. Dữ liệu khuôn mặt hiện có được giữ nguyên; hãy nâng gói hoặc chờ tháng tiếp theo.");
+        }
         await db.KhuonMatAnhs.Where(x=>x.HinhAnh.AlbumId==albumId).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.ConHieuLuc,false),ct);
         await db.HinhAnhs.Where(x=>x.AlbumId==albumId && x.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.TrangThaiNhanDien,TrangThaiXuLy.ChoXuLy),ct);
         db.CongViecNens.Add(new CongViecNen{AlbumId=albumId,LoaiCongViec=LoaiCongViec.XuLyKhuonMat});
@@ -46,7 +51,8 @@ public sealed class FaceIndexService(UngDungDbContext db, DriveOriginalService o
                 ct.ThrowIfCancellationRequested();
                 await ApplyAsync(job,owner,photo,async current=>{current.TrangThaiNhanDien=TrangThaiXuLy.DangXuLy;await Task.CompletedTask;},ct);
                 IReadOnlyList<DetectedFace>? faces=null;string? error=null;
-                try { var path=await originals.GetPathAsync(photo,ct);try{faces=await engine.AnalyzeFileAsync(path,true,ct);}finally{originals.ReleaseLocalPath(path);} }
+                try { var path=await originals.GetPathAsync(photo,ct);try{await plans.Quotas.ConsumeFaceAsync(album.StudioId,true,ct);faces=await engine.AnalyzeFileAsync(path,true,ct);}finally{originals.ReleaseLocalPath(path);} }
+                catch(PlanLimitException){throw;}
                 catch(OperationCanceledException)when(ct.IsCancellationRequested){throw;}
                 catch(FaceException ex){error=ex.Message;}
                 catch(DriveException ex){error=ex.Message;}
@@ -69,7 +75,7 @@ public sealed class FaceIndexService(UngDungDbContext db, DriveOriginalService o
         catch(OperationCanceledException)when(ct.IsCancellationRequested){throw;}
         catch(Exception ex)
         {
-            db.ChangeTracker.Clear();var message=ex is FaceException?ex.Message:"Không hoàn tất tác vụ nhận diện. Vui lòng thử lại sau.";
+            db.ChangeTracker.Clear();var message=ex is FaceException or PlanLimitException?ex.Message:"Không hoàn tất tác vụ nhận diện. Vui lòng thử lại sau.";
             await db.CongViecNens.Where(x=>x.Id==id && x.MaWorker==owner && x.TrangThai==TrangThaiCongViec.DangChay).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.TrangThai,TrangThaiCongViec.ThatBai).SetProperty(x=>x.MaLoi,"FACE_SCAN").SetProperty(x=>x.NoiDungLoi,message).SetProperty(x=>x.MaWorker,(string?)null).SetProperty(x=>x.ThoiDiemHetHanKhoa,(DateTime?)null).SetProperty(x=>x.NgayHoanThanh,DateTime.UtcNow),ct);
         }
         return true;

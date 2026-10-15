@@ -41,6 +41,7 @@ builder.Services.AddHostedService<EventPhotoFinder.Services.Chat.ChatEmailWorker
 builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, EventPhotoFinder.Services.Chat.ChatUserIdProvider>();
 builder.Services.Configure<PhotographerOptions>(builder.Configuration.GetSection("Photographer"));
 builder.Services.AddScoped<PhotographerAlbumService>();
+builder.Services.AddScoped<StorageQuotaService>();
 builder.Services.AddScoped<ShareLinkService>();
 builder.Services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();
 builder.Services.AddSingleton<EventPhotoFinder.Services.FaceRecognition.PhotoResultStore>();

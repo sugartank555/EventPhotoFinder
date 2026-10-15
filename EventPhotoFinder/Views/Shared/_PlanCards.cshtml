@@ -1,0 +1,21 @@
+@model EventPhotoFinder.ViewModels.PublicServicePlansViewModel
+@using EventPhotoFinder.Services.Photographer
+<div class="cd-plan-cards" aria-label="So sánh các gói dịch vụ">
+@foreach(var plan in Model.Plans){
+    <article class="cd-plan-card" data-reveal>
+        <div class="cd-plan-card-heading"><span class="cd-kicker">GÓI DỊCH VỤ</span><h3>@plan.Name</h3>@if(!string.IsNullOrWhiteSpace(plan.Description)){<p>@plan.Description</p>}</div>
+        <p class="cd-plan-card-price">@PlanDisplay.Price(plan.Price)<span>/ @plan.DurationDays ngày sử dụng</span></p>
+        <dl class="cd-plan-specs">
+            <div><dt>Album mới / tháng</dt><dd>@PlanDisplay.Count(plan.AlbumsPerMonth)</dd></div>
+            <div><dt>Album hoạt động cùng lúc</dt><dd>@PlanDisplay.Count(plan.ActiveAlbums)</dd></div>
+            <div><dt>Ảnh tối đa / album</dt><dd>@PlanDisplay.Count(plan.PhotosPerAlbum)</dd></div>
+            <div><dt>Dung lượng studio</dt><dd>@PlanDisplay.Storage(plan.StorageBytes)</dd></div>
+            <div><dt>Lưu album tối đa</dt><dd>@plan.StorageDays ngày</dd></div>
+            <div><dt>Tìm khuôn mặt</dt><dd>@(plan.FaceSearch?"Có hỗ trợ":"Không hỗ trợ")</dd></div>
+            @if(plan.FaceSearch){<div><dt>Quét ảnh / tháng</dt><dd>@PlanDisplay.Count(plan.ScanPhotosPerMonth)</dd></div><div><dt>Tìm bằng selfie / tháng</dt><dd>@PlanDisplay.Count(plan.SearchesPerMonth)</dd></div>}
+        </dl>
+        <a class="cd-button cd-button--dark" asp-area="" asp-controller="Home" asp-action="Support">Tư vấn gói @plan.Name <span aria-hidden="true">↗</span></a>
+    </article>
+}
+</div>
+<p class="cd-plan-usage-note">Hạn mức tháng đặt lại vào đầu tháng theo giờ Việt Nam, dùng chung cho toàn studio. Quét lại một ảnh tính thêm một lượt; lượt tìm được tính khi máy chủ bắt đầu phân tích selfie, kể cả không tìm thấy ảnh. Dung lượng gồm ảnh gốc, ảnh xem trước, thumbnail và logo.</p>

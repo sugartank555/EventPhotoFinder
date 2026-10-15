@@ -1,0 +1,10 @@
+@model GoiDichVuForm
+<div class="alert alert-info">Giá để trống: liên hệ báo giá; giá 0: miễn phí. Hạn mức mới để trống: không giới hạn; nhập 0: không có dung lượng/lượt tương ứng. Sửa gói chỉ áp dụng cho lần cấp mới, quyền lợi đã cấp được giữ lại.</div>
+<div class="row g-3 mb-4">
+    <div class="col-md-6"><label asp-for="GiaDichVu" class="form-label">Giá trọn thời hạn gói (VND)</label><input asp-for="GiaDichVu" type="number" min="0" step="1" class="form-control"><span asp-validation-for="GiaDichVu" class="text-danger"></span></div>
+    <div class="col-md-6"><label asp-for="SoNgayHieuLuc" class="form-label">Thời hạn gói (ngày)</label><input asp-for="SoNgayHieuLuc" type="number" min="1" max="3650" class="form-control"><span asp-validation-for="SoNgayHieuLuc" class="text-danger"></span></div>
+    <div class="col-md-6"><label asp-for="DungLuongToiDaGiB" class="form-label">Tổng dung lượng studio (GiB)</label><input asp-for="DungLuongToiDaGiB" type="number" min="0" max="1000000" step="0.01" class="form-control"><small class="form-text">1 GiB = 1.024 MiB. Bao gồm ảnh gốc, ảnh xem trước, thumbnail và logo.</small><span asp-validation-for="DungLuongToiDaGiB" class="text-danger"></span></div>
+    <div class="col-md-6"><label asp-for="SoAlbumHoatDongToiDa" class="form-label">Album hoạt động cùng lúc</label><input asp-for="SoAlbumHoatDongToiDa" type="number" min="0" class="form-control"><span asp-validation-for="SoAlbumHoatDongToiDa" class="text-danger"></span></div>
+    <div class="col-md-6"><label asp-for="SoAnhQuetKhuonMatMoiThang" class="form-label">Lượt quét ảnh khuôn mặt / tháng</label><input asp-for="SoAnhQuetKhuonMatMoiThang" type="number" min="0" class="form-control"><span asp-validation-for="SoAnhQuetKhuonMatMoiThang" class="text-danger"></span></div>
+    <div class="col-md-6"><label asp-for="SoLuotTimKhuonMatMoiThang" class="form-label">Lượt tìm bằng selfie / tháng</label><input asp-for="SoLuotTimKhuonMatMoiThang" type="number" min="0" class="form-control"><span asp-validation-for="SoLuotTimKhuonMatMoiThang" class="text-danger"></span></div>
+</div>

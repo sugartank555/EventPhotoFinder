@@ -65,7 +65,8 @@ public sealed class DisplayPhotoService(PrivatePhotoStorage storage, IOptions<Go
                     canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
                 }
                 using var encoded = output.Encode(SKEncodedImageFormat.Jpeg, thumbnail ? 78 : 82);
-                await storage.WriteAsync(relative, encoded.ToArray(), ct);
+                try {await storage.WriteAsync(relative, encoded.ToArray(), ct);}
+                catch(PlanLimitException){return photo.DuongDanAnhNho;}
                 return relative;
             }
 

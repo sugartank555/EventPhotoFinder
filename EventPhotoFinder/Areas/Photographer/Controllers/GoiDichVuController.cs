@@ -8,6 +8,9 @@ public class GoiDichVuController(UngDungDbContext db, PhotographerAlbumService a
 {
     [HttpGet] public async Task<IActionResult> Index(CancellationToken ct) => View(new GoiDichVuVM {
         Goi = await albums.ActivePlanAsync(StudioId, ct), AlbumThangNay = await albums.MonthlyCountAsync(StudioId, ct),
+        AlbumHoatDong=await albums.Quotas.ActiveAlbumCountAsync(StudioId,ct),
+        SuDungThang=await albums.Quotas.UsageAsync(StudioId,ct),
+        DungLuongDaDung=await new StorageQuotaService(Db).UsedAsync(StudioId,ct),DaDoiSoatDungLuong=StudioHienTai.DaDoiSoatDungLuong,
         LichSu = await Db.DangKyGois.AsNoTracking().Include(x => x.GoiDichVu).Where(x => x.StudioId == StudioId).OrderByDescending(x => x.NgayTao).Take(100).ToListAsync(ct)
     });
 }

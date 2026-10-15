@@ -9,9 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace EventPhotoFinder.Services.Photographer;
 public sealed class PhotographerAlbumService(UngDungDbContext db, ShareLinkService links)
 {
-    public Task<DangKyGoi?> ActivePlanAsync(int studioId, CancellationToken ct) => db.DangKyGois.AsNoTracking().Include(x => x.GoiDichVu)
-        .Where(x => x.StudioId == studioId && x.TrangThai == TrangThaiDangKyGoi.HoatDong && x.NgayBatDau <= DateTime.UtcNow && x.NgayHetHan > DateTime.UtcNow && x.GoiDichVu.DangHoatDong)
-        .OrderByDescending(x => x.NgayHetHan).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+    public Task<DangKyGoi?> ActivePlanAsync(int studioId, CancellationToken ct) => PlanSnapshot.ActiveAsync(db,studioId,ct);
+    public PlanQuotaService Quotas => new(db);
     public Task<int> MonthlyCountAsync(int studioId, CancellationToken ct) => db.Albums.CountAsync(x => x.StudioId == studioId && x.NgayTao >= PhotographerUi.DauThangUtc, ct);
     public async Task FillFormAsync(AlbumVM model, int studioId, DateTime createdAt, CancellationToken ct)
     {
@@ -52,6 +51,8 @@ public sealed class PhotographerAlbumService(UngDungDbContext db, ShareLinkServi
         await LockAsync($"photographer:studio:{studioId}", ct);
         var plan = await ActivePlanAsync(studioId, ct) ?? throw new PhotographerException("Studio chưa có gói dịch vụ còn hiệu lực. Vui lòng liên hệ quản trị viên.");
         if (await MonthlyCountAsync(studioId, ct) >= plan.GoiDichVu.SoAlbumToiDaMoiThang) throw new PhotographerException("Studio đã sử dụng hết số album được tạo trong tháng này.");
+        if(plan.GoiDichVu.SoAlbumHoatDongToiDa is int maxActive && await Quotas.ActiveAlbumCountAsync(studioId,ct)>=maxActive)
+            throw new PhotographerException("Studio đã đạt giới hạn album đang hoạt động của gói. Hãy giải phóng album hoặc nâng gói.");
         var album = new Album { StudioId = studioId, MaThuMucDrive = folder, KhoaTaiNguyenDrive = resourceKey, LinkThuMucDrive = form.LinkThuMucDrive.Trim() };
         ValidateForm(form, album.NgayTao, plan); ApplyForm(album, form); links.Rotate(album);
         album.DanhSachCongViec.Add(new CongViecNen { LoaiCongViec = LoaiCongViec.NhapAnhTuDrive });

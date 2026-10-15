@@ -5,6 +5,7 @@ namespace EventPhotoFinder.Models;
 
 public class Studio
 {
+    public bool DaDoiSoatDungLuong { get; set; } = true;
     public int Id { get; set; }
 
     [Required, MaxLength(150)]

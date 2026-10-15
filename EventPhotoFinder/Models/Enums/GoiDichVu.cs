@@ -25,6 +25,13 @@ public class GoiDichVu
     public bool ChoPhepTimKhuonMat { get; set; }
 
     public bool DangHoatDong { get; set; } = true;
+    [Range(typeof(decimal), "0", "999999999999999999")]
+    public decimal? GiaDichVu { get; set; }
+    [Range(1, 3650)] public int SoNgayHieuLuc { get; set; } = 30;
+    [Range(typeof(long), "0", "9223372036854775807")] public long? DungLuongToiDaBytes { get; set; }
+    [Range(0, int.MaxValue)] public int? SoAlbumHoatDongToiDa { get; set; }
+    [Range(0, int.MaxValue)] public int? SoAnhQuetKhuonMatMoiThang { get; set; }
+    [Range(0, int.MaxValue)] public int? SoLuotTimKhuonMatMoiThang { get; set; }
 
     public ICollection<DangKyGoi> DanhSachDangKyGoi
     { get; set; } = new List<DangKyGoi>();
