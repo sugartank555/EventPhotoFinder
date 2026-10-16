@@ -4,17 +4,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function setup(invoke) {
+function setup(invoke, withPicker = false) {
     function element() {
-        return { value: '', dataset: {}, listeners: {}, attributes: {}, hidden: false,
+        return { value: '', dataset: {}, listeners: {}, attributes: {}, hidden: false, children: [],
             addEventListener(name, fn) { this.listeners[name] = fn; },
+            append(...children) { this.children.push(...children); },
+            replaceChildren(...children) { this.children = children; },
             setAttribute(name, value) { this.attributes[name] = value; }, focus() {} };
     }
     const panel = element(), form = element(), input = element(), submit = element();
     const status = element(), icon = element(), message = element(), retry = element();
+    const picker = withPicker ? element() : null, rootChoice = element(), folderList = element(), folderMessage = element(), more = element(), count = element();
+    rootChoice.checked = true;
+    if (picker) picker.querySelector = selector => ({ '[data-drive-root]': rootChoice, '[data-drive-folder-list]': folderList,
+        '[data-drive-folders-message]': folderMessage, '[data-drive-folders-more]': more, '[data-drive-selection-count]': count })[selector];
     panel.dataset.hubUrl = '/hubs/drive-folder';
     panel.closest = () => form;
-    form.querySelector = selector => selector.includes('LinkThuMucDrive') ? input : submit;
+    form.querySelector = selector => selector.includes('LinkThuMucDrive') ? input : selector === '[type="submit"]' ? submit : selector === '[data-drive-folders]' ? picker : null;
     panel.querySelector = selector => ({ '[data-drive-status]': status, '[data-drive-icon]': icon,
         '[data-drive-message]': message, '[data-drive-retry]': retry })[selector];
     const timers = new Map(); let nextTimer = 0;
@@ -23,11 +29,11 @@ function setup(invoke) {
         async stop() { this.state = 'Disconnected'; }, onreconnecting() {}, onreconnected() {} };
     class Builder { withUrl() { return this; } withAutomaticReconnect() { return this; } build() { return connection; } }
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../EventPhotoFinder/wwwroot/js/drive-folder-check.js'), 'utf8'), {
-        document: { querySelector: () => panel }, window: { addEventListener() {} },
+        document: { querySelector: () => panel, createElement: element }, window: { addEventListener() {} },
         signalR: { HubConnectionBuilder: Builder, HubConnectionState: { Disconnected: 'Disconnected', Connected: 'Connected' } },
         setTimeout(fn) { timers.set(++nextTimer, fn); return nextTimer; }, clearTimeout(id) { timers.delete(id); }
     });
-    return { panel, input, submit, icon, message, retry, form,
+    return { panel, input, submit, icon, message, retry, form, picker, rootChoice, folderList, folderMessage, more,
         change(link) { input.value = link; input.listeners.input(); },
         async flush() { for (const [id, fn] of timers) { timers.delete(id); fn(); } await new Promise(setImmediate); } };
 }
@@ -42,6 +48,25 @@ test('rapid edits check only the final link and show a successful tick', async (
     assert.equal(ui.panel.dataset.state, 'public');
     assert.equal(ui.icon.textContent, '✓');
     assert.equal(ui.submit.disabled, false);
+});
+
+test('child folders paginate, preserve choices and clear them when parent link changes', async () => {
+    const ui = setup(async (method, link, token) => method === 'CheckFolder' ? { status: 'public', message: 'Public' }
+        : { folders: [{ id: token ? 'b' : 'a', name: token ? 'Máy B' : '<img src=x>' }], nextPageToken: token ? null : 'next' }, true);
+    ui.change('parent'); await ui.flush();
+    assert.equal(ui.folderList.children[0].children[1].textContent, '<img src=x>');
+    const box = ui.folderList.children[0].children[0]; box.checked = true; box.listeners.change();
+    ui.rootChoice.checked = false; ui.rootChoice.listeners.change();
+    assert.equal(ui.submit.disabled, false);
+    assert.equal(ui.picker.children[0].children[0].value, 'a');
+    ui.more.listeners.click(); await ui.flush();
+    assert.equal(ui.folderList.children.length, 2);
+    assert.equal(ui.more.hidden, true);
+    box.checked = false; box.listeners.change();
+    assert.equal(ui.submit.disabled, true);
+    ui.change('different-parent');
+    assert.equal(ui.picker.children[0].children.length, 0);
+    assert.equal(ui.rootChoice.checked, true);
 });
 
 test('a stale success cannot approve a new private link', async () => {

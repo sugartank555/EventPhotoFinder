@@ -47,6 +47,8 @@ public sealed class PhotographerAlbumService(UngDungDbContext db, ShareLinkServi
     public async Task<int> CreateAsync(int studioId, AlbumVM form, CancellationToken ct)
     {
         if (!ShareLinkService.TryParseDrive(form.LinkThuMucDrive, out var folder, out var resourceKey)) throw new PhotographerException("Link phải trỏ tới thư mục https://drive.google.com/drive/folders/... hợp lệ.");
+        if ((!form.IncludeDriveRoot || form.SelectedDriveFolderIds.Count > 0) && form.VerifiedDriveFolders == null)
+            throw new PhotographerException("Cần xác minh các thư mục đã chọn trước khi tạo album.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         await LockAsync($"photographer:studio:{studioId}", ct);
         var plan = await ActivePlanAsync(studioId, ct) ?? throw new PhotographerException("Studio chưa có gói dịch vụ còn hiệu lực. Vui lòng liên hệ quản trị viên.");
@@ -54,6 +56,7 @@ public sealed class PhotographerAlbumService(UngDungDbContext db, ShareLinkServi
         if(plan.GoiDichVu.SoAlbumHoatDongToiDa is int maxActive && await Quotas.ActiveAlbumCountAsync(studioId,ct)>=maxActive)
             throw new PhotographerException("Studio đã đạt giới hạn album đang hoạt động của gói. Hãy giải phóng album hoặc nâng gói.");
         var album = new Album { StudioId = studioId, MaThuMucDrive = folder, KhoaTaiNguyenDrive = resourceKey, LinkThuMucDrive = form.LinkThuMucDrive.Trim() };
+        album.ThuMucDriveDaChonJson = form.VerifiedDriveFolders == null ? null : System.Text.Json.JsonSerializer.Serialize(form.VerifiedDriveFolders);
         ValidateForm(form, album.NgayTao, plan); ApplyForm(album, form); links.Rotate(album);
         album.DanhSachCongViec.Add(new CongViecNen { LoaiCongViec = LoaiCongViec.NhapAnhTuDrive });
         db.Albums.Add(album);

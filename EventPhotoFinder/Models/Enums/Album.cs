@@ -32,6 +32,8 @@ public class Album
     [MaxLength(500)]
     public string? KhoaTaiNguyenDrive { get; set; }
 
+    public string? ThuMucDriveDaChonJson { get; set; }
+
     public int? AnhBiaId { get; set; }
 
     public HinhAnh? AnhBia { get; set; }

@@ -54,6 +54,9 @@ public class AlbumVM
     [Required, DataType(DataType.Date)] public DateTime NgayDienRa { get; set; } = PhotographerUi.HomNay;
     [Required(ErrorMessage = "Nhập link thư mục Google Drive công khai."), StringLength(2000)]
     public string LinkThuMucDrive { get; set; } = "";
+    public bool IncludeDriveRoot { get; set; } = true;
+    [MaxLength(50)] public List<string> SelectedDriveFolderIds { get; set; } = new();
+    [BindNever] public List<EventPhotoFinder.Services.GoogleDrive.DriveFolder>? VerifiedDriveFolders { get; set; }
     [Required, DataType(DataType.Date)] public DateTime NgayHetHan { get; set; } = PhotographerUi.HomNay.AddDays(6);
     public bool ChoPhepTaiAnh { get; set; } = true;
     public bool ChoPhepXemTatCaAnh { get; set; } = true;

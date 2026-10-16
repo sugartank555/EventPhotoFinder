@@ -65,6 +65,23 @@ public sealed class GoogleDriveClient(HttpClient http, IOptions<GoogleDriveOptio
         }
         return new DrivePage(images, Text(json.RootElement,"nextPageToken"));
     }
+    public async Task<DriveFolderPage> ListFoldersAsync(string id, string? resourceKey, string? pageToken, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        // Validate the parent ID before placing it inside the Drive query expression.
+        using var request = Request("files", id, resourceKey);
+        var query = Uri.EscapeDataString($"'{id}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'");
+        var url = $"https://www.googleapis.com/drive/v3/files?q={query}&pageSize=100&orderBy=name&fields=nextPageToken,incompleteSearch,files(id,name,resourceKey)";
+        if (pageToken != null) url += "&pageToken=" + Uri.EscapeDataString(pageToken);
+        request.RequestUri = new Uri(url);
+        using var response = await SendAsync(request, timeout.Token);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+        if (json.RootElement.TryGetProperty("incompleteSearch", out var incomplete) && incomplete.GetBoolean())
+            throw new DriveException("DRIVE_INCOMPLETE", "Google Drive chưa trả đủ danh sách thư mục. Vui lòng thử lại.", true);
+        var folders = json.RootElement.GetProperty("files").EnumerateArray()
+            .Select(f => new DriveFolder(Text(f, "id")!, Text(f, "name") ?? "Thư mục", Text(f, "resourceKey"))).ToList();
+        return new(folders, Text(json.RootElement, "nextPageToken"));
+    }
     // Drive thumbnail URLs expire. Consume them on the server; never persist or expose them.
     public async Task<byte[]?> DownloadThumbnailAsync(DriveImage file, CancellationToken ct)
     {

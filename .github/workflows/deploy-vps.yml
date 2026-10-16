@@ -52,6 +52,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Shared polling lifecycle tests failed.' }
           node EventPhotoFinder.Tests/Client/progressive-gallery-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Progressive gallery tests failed.' }
+          node --test EventPhotoFinder.Tests/JavaScript/drive-folder-check.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Drive folder picker tests failed.' }
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/tests/Test-UpdateVps.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Deployment script tests failed.' }
       - name: Publish

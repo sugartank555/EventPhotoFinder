@@ -1,0 +1,11 @@
+@model AlbumVM
+<fieldset class="drive-folder-picker" data-drive-folders data-selected-folders="@System.Text.Json.JsonSerializer.Serialize(Model.SelectedDriveFolderIds)">
+    <legend>Chọn thư mục lấy ảnh</legend>
+    <label class="drive-folder-choice"><input asp-for="IncludeDriveRoot" type="checkbox" data-drive-root> <span>Ảnh nằm trực tiếp trong thư mục mẹ</span></label>
+    <p class="small muted" data-drive-folders-message role="status">Dán link để xem các thư mục con có thể truy cập.</p>
+    <div class="drive-child-folders" data-drive-folder-list></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-drive-folders-more hidden>Xem thêm thư mục</button>
+    <p class="small muted" data-drive-selection-count role="status"></p>
+    <small class="form-text">Chọn tối đa 50 thư mục con. Ảnh trong các thư mục được chọn sẽ gộp vào một album; không tự lấy thêm các cấp thư mục sâu hơn.</small>
+    <span asp-validation-for="SelectedDriveFolderIds" class="text-danger"></span>
+</fieldset>

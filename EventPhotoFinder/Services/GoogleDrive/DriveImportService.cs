@@ -30,101 +30,108 @@ public sealed class DriveImportService(UngDungDbContext db, IGoogleDriveClient d
             var album = await db.Albums.AsNoTracking().SingleAsync(x => x.Id == job.AlbumId, ct);
             if (!PhotographerUi.ConHieuLuc(album)) throw new DriveException("ALBUM_INACTIVE", "Album đã hết hạn hoặc đang xóa.");
             var plan = await albums.ActivePlanAsync(album.StudioId, ct) ?? throw new DriveException("PLAN_INACTIVE", "Gói dịch vụ đã hết hiệu lực.");
-            await drive.CheckFolderAsync(album.MaThuMucDrive, album.KhoaTaiNguyenDrive, ct);
+
             await CommitAsync(job, worker, async a => { a.TrangThai = TrangThaiAlbum.DangNhapAnh; await Task.CompletedTask; }, ct);
-            string? token = null; var tokens = new HashSet<string>(); var errors = 0; var capped = false; var found = false;
-            do
+            var errors = 0; var capped = false; var found = false;
+            var seenFiles = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var source in DriveFolderSelection.Sources(album))
             {
-                var page = await drive.ListAsync(album.MaThuMucDrive, album.KhoaTaiNguyenDrive, token, ct);
-                var fileIds = page.Images.Select(f => f.Id).Distinct().ToArray();
-                var known = await db.HinhAnhs.AsNoTracking().Where(x => x.AlbumId == album.Id && fileIds.Contains(x.MaTepDrive)).ToDictionaryAsync(x => x.MaTepDrive, ct);
-                var photoCount = await db.HinhAnhs.CountAsync(x => x.AlbumId == album.Id, ct);
-                var thumbnailChecks = 0;
-                // Publish small Drive thumbnails before downloading any full-size file on this page.
-                foreach (var file in page.Images)
+                await drive.CheckFolderAsync(source.Id, source.ResourceKey, ct);
+                string? token = null; var tokens = new HashSet<string>();
+                do
                 {
-                    if (++thumbnailChecks % 10 == 0 && job.ThoiDiemHetHanKhoa <= DateTime.UtcNow.AddMinutes(4))
-                        await CommitAsync(job, worker, _ => Task.CompletedTask, ct);
-                    known.TryGetValue(file.Id, out var existing);
-                    if (job.HinhAnhId != null && existing?.Id != job.HinhAnhId) continue;
-                    if (SameSource(existing, file) && (existing!.DuongDanAnhNho != null || existing.DuongDanAnhXemTruoc != null && existing.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh)) continue;
-                    if (existing == null && photoCount >= plan.GoiDichVu.SoAnhToiDaMoiAlbum) continue;
-                    var bytes = await drive.DownloadThumbnailAsync(file, ct);
-                    if (bytes == null) continue;
-                    StoredDrivePreview small;
-                    try { small = await storage.SaveAsync(album.Id, bytes, ct, keepOriginal: false); }
-                    catch (DriveException) { continue; }
-                    HinhAnh? published = null;
-                    try
+                    var listedPage = await drive.ListAsync(source.Id, source.ResourceKey, token, ct);
+                    var page = new DrivePage(listedPage.Images.Where(f => seenFiles.Add(f.Id)).ToList(), listedPage.NextPageToken);
+                    var fileIds = page.Images.Select(f => f.Id).Distinct().ToArray();
+                    var known = await db.HinhAnhs.AsNoTracking().Where(x => x.AlbumId == album.Id && fileIds.Contains(x.MaTepDrive)).ToDictionaryAsync(x => x.MaTepDrive, ct);
+                    var photoCount = await db.HinhAnhs.CountAsync(x => x.AlbumId == album.Id, ct);
+                    var thumbnailChecks = 0;
+                    // Publish small Drive thumbnails before downloading any full-size file on this page.
+                    foreach (var file in page.Images)
                     {
-                        await CommitAsync(job, worker, async a => {
-                            var current = await db.HinhAnhs.SingleOrDefaultAsync(x => x.AlbumId == album.Id && x.MaTepDrive == file.Id, ct);
-                            if (current == null) { current = new HinhAnh { AlbumId = album.Id, MaTepDrive = file.Id }; db.HinhAnhs.Add(current); }
-                            else if (!SameSource(current, file)) await db.KhuonMatAnhs.Where(x => x.HinhAnhId == current.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ConHieuLuc, false), ct);
-                            current.TenTepGoc = file.Name[..Math.Min(500,file.Name.Length)]; current.LoaiTep = file.MimeType;
-                            current.KhoaTaiNguyenDrive = file.ResourceKey; current.KichThuocTep = file.Size;
-                            current.PhienBanNguon = file.Version; current.MaKiemTraNguon = file.Checksum; current.NgaySuaNguon = file.ModifiedTime;
-                            current.TrangThaiNhapAnh = TrangThaiXuLy.ChoXuLy; current.TrangThaiNhanDien = TrangThaiXuLy.ChoXuLy;
-                            current.SoKhuonMat = 0; current.MaLoi = null; current.NoiDungLoi = null;
-                            current.DuongDanAnhNho = small.Thumbnail; current.DuongDanAnhXemTruoc = null;
-                            current.ChieuRong = small.Width; current.ChieuCao = small.Height; published = current;
-                        }, ct);
+                        if (++thumbnailChecks % 10 == 0 && job.ThoiDiemHetHanKhoa <= DateTime.UtcNow.AddMinutes(4))
+                            await CommitAsync(job, worker, _ => Task.CompletedTask, ct);
+                        known.TryGetValue(file.Id, out var existing);
+                        if (job.HinhAnhId != null && existing?.Id != job.HinhAnhId) continue;
+                        if (SameSource(existing, file) && (existing!.DuongDanAnhNho != null || existing.DuongDanAnhXemTruoc != null && existing.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh)) continue;
+                        if (existing == null && photoCount >= plan.GoiDichVu.SoAnhToiDaMoiAlbum) continue;
+                        var bytes = await drive.DownloadThumbnailAsync(file, ct);
+                        if (bytes == null) continue;
+                        StoredDrivePreview small;
+                        try { small = await storage.SaveAsync(album.Id, bytes, ct, keepOriginal: false); }
+                        catch (DriveException) { continue; }
+                        HinhAnh? published = null;
+                        try
+                        {
+                            await CommitAsync(job, worker, async a => {
+                                var current = await db.HinhAnhs.SingleOrDefaultAsync(x => x.AlbumId == album.Id && x.MaTepDrive == file.Id, ct);
+                                if (current == null) { current = new HinhAnh { AlbumId = album.Id, MaTepDrive = file.Id }; db.HinhAnhs.Add(current); }
+                                else if (!SameSource(current, file)) await db.KhuonMatAnhs.Where(x => x.HinhAnhId == current.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ConHieuLuc, false), ct);
+                                current.TenTepGoc = file.Name[..Math.Min(500,file.Name.Length)]; current.LoaiTep = file.MimeType;
+                                current.KhoaTaiNguyenDrive = file.ResourceKey; current.KichThuocTep = file.Size;
+                                current.PhienBanNguon = file.Version; current.MaKiemTraNguon = file.Checksum; current.NgaySuaNguon = file.ModifiedTime;
+                                current.TrangThaiNhapAnh = TrangThaiXuLy.ChoXuLy; current.TrangThaiNhanDien = TrangThaiXuLy.ChoXuLy;
+                                current.SoKhuonMat = 0; current.MaLoi = null; current.NoiDungLoi = null;
+                                current.DuongDanAnhNho = small.Thumbnail; current.DuongDanAnhXemTruoc = null;
+                                current.ChieuRong = small.Width; current.ChieuCao = small.Height; published = current;
+                            }, ct);
+                        }
+                        catch { await storage.DeleteAsync(small.Thumbnail); throw; }
+                        if (existing == null) photoCount++;
+                        known[file.Id] = published!;
+                        await storage.DeleteAsync(existing?.DuongDanAnhNho); await storage.DeleteAsync(existing?.DuongDanAnhXemTruoc);
                     }
-                    catch { await storage.DeleteAsync(small.Thumbnail); throw; }
-                    if (existing == null) photoCount++;
-                    known[file.Id] = published!;
-                    await storage.DeleteAsync(existing?.DuongDanAnhNho); await storage.DeleteAsync(existing?.DuongDanAnhXemTruoc);
-                }
-                foreach (var file in page.Images)
-                {
-                    known.TryGetValue(file.Id, out var photo);
-                    var oldThumbnail = photo?.DuongDanAnhNho;
-                    var oldOriginal = photo?.DuongDanAnhXemTruoc;
-                    var wasImported = photo?.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh && SameSource(photo,file);
-                    if (job.HinhAnhId != null && photo?.Id != job.HinhAnhId) continue;
-                    found = true;
-                    if (photo == null && photoCount >= plan.GoiDichVu.SoAnhToiDaMoiAlbum) { capped = true; continue; }
-                    if (photo?.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh && SameSource(photo, file) && photo.DuongDanAnhXemTruoc != null && photo.DuongDanAnhNho?.EndsWith("-grid-v4.jpg") == true) continue;
-                    if (job.ThoiDiemHetHanKhoa <= DateTime.UtcNow.AddMinutes(4)) await CommitAsync(job, worker, _ => Task.CompletedTask, ct);
-                    StoredDrivePreview? preview = null; DriveException? error = null;
-                    string? reusedOriginal = null;
-                    try {
-                        using var imageTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                        imageTimeout.CancelAfter(TimeSpan.FromSeconds(240));
-                        var bytes = SameSource(photo, file)
-                            ? await storage.ReadOriginalAsync(photo!.DuongDanAnhXemTruoc,imageTimeout.Token) : null;
-                        if (bytes != null) reusedOriginal = photo!.DuongDanAnhXemTruoc;
-                        bytes ??= await drive.DownloadAsync(file, imageTimeout.Token);
-                        preview = await storage.SaveAsync(album.Id, bytes, imageTimeout.Token, existingOriginal: reusedOriginal);
-                    }
-                    catch (DriveException ex) when (!ex.Transient) { error = ex; errors++; }
-                    try
+                    foreach (var file in page.Images)
                     {
-                        await CommitAsync(job, worker, async a => {
-                            var current = await db.HinhAnhs.SingleOrDefaultAsync(x => x.AlbumId == album.Id && x.MaTepDrive == file.Id, ct);
-                            if (current == null) { current = new HinhAnh { AlbumId = album.Id, MaTepDrive = file.Id }; db.HinhAnhs.Add(current); }
-                            else if (!SameSource(current, file)) await db.KhuonMatAnhs.Where(x => x.HinhAnhId == current.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ConHieuLuc, false), ct);
-                            current.TenTepGoc = file.Name[..Math.Min(500,file.Name.Length)]; current.LoaiTep = file.MimeType;
-                            current.KhoaTaiNguyenDrive = file.ResourceKey; current.KichThuocTep = file.Size;
-                            current.PhienBanNguon = file.Version; current.MaKiemTraNguon = file.Checksum; current.NgaySuaNguon = file.ModifiedTime;
-                            current.TrangThaiNhapAnh = error == null ? TrangThaiXuLy.HoanThanh : TrangThaiXuLy.ThatBai;
-                            if (!wasImported) { current.TrangThaiNhanDien = TrangThaiXuLy.ChoXuLy; current.SoKhuonMat = 0; } current.NgayXuLy = DateTime.UtcNow;
-                            current.MaLoi = error?.Code; current.NoiDungLoi = error?.Message;
-                            current.DuongDanAnhNho = preview?.Thumbnail ?? current.DuongDanAnhNho; current.DuongDanAnhXemTruoc = preview?.Preview;
-                            current.ChieuRong = preview?.Width ?? 0; current.ChieuCao = preview?.Height ?? 0;
-                            if (error == null && current.TrangThaiNhanDien != TrangThaiXuLy.HoanThanh && faceOptions?.Value.AutoScan == true && plan.GoiDichVu.ChoPhepTimKhuonMat &&
-                                !await db.CongViecNens.AnyAsync(x => x.HinhAnhId == current.Id && x.LoaiCongViec == LoaiCongViec.XuLyKhuonMat && (x.TrangThai == TrangThaiCongViec.ChoXuLy || x.TrangThai == TrangThaiCongViec.DangChay),ct))
-                                db.CongViecNens.Add(new CongViecNen { AlbumId = album.Id, HinhAnh = current, LoaiCongViec = LoaiCongViec.XuLyKhuonMat });
-                        }, ct);
+                        known.TryGetValue(file.Id, out var photo);
+                        var oldThumbnail = photo?.DuongDanAnhNho;
+                        var oldOriginal = photo?.DuongDanAnhXemTruoc;
+                        var wasImported = photo?.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh && SameSource(photo,file);
+                        if (job.HinhAnhId != null && photo?.Id != job.HinhAnhId) continue;
+                        found = true;
+                        if (photo == null && photoCount >= plan.GoiDichVu.SoAnhToiDaMoiAlbum) { capped = true; continue; }
+                        if (photo?.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh && SameSource(photo, file) && photo.DuongDanAnhXemTruoc != null && photo.DuongDanAnhNho?.EndsWith("-grid-v4.jpg") == true) continue;
+                        if (job.ThoiDiemHetHanKhoa <= DateTime.UtcNow.AddMinutes(4)) await CommitAsync(job, worker, _ => Task.CompletedTask, ct);
+                        StoredDrivePreview? preview = null; DriveException? error = null;
+                        string? reusedOriginal = null;
+                        try {
+                            using var imageTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                            imageTimeout.CancelAfter(TimeSpan.FromSeconds(240));
+                            var bytes = SameSource(photo, file)
+                                ? await storage.ReadOriginalAsync(photo!.DuongDanAnhXemTruoc,imageTimeout.Token) : null;
+                            if (bytes != null) reusedOriginal = photo!.DuongDanAnhXemTruoc;
+                            bytes ??= await drive.DownloadAsync(file, imageTimeout.Token);
+                            preview = await storage.SaveAsync(album.Id, bytes, imageTimeout.Token, existingOriginal: reusedOriginal);
+                        }
+                        catch (DriveException ex) when (!ex.Transient) { error = ex; errors++; }
+                        try
+                        {
+                            await CommitAsync(job, worker, async a => {
+                                var current = await db.HinhAnhs.SingleOrDefaultAsync(x => x.AlbumId == album.Id && x.MaTepDrive == file.Id, ct);
+                                if (current == null) { current = new HinhAnh { AlbumId = album.Id, MaTepDrive = file.Id }; db.HinhAnhs.Add(current); }
+                                else if (!SameSource(current, file)) await db.KhuonMatAnhs.Where(x => x.HinhAnhId == current.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ConHieuLuc, false), ct);
+                                current.TenTepGoc = file.Name[..Math.Min(500,file.Name.Length)]; current.LoaiTep = file.MimeType;
+                                current.KhoaTaiNguyenDrive = file.ResourceKey; current.KichThuocTep = file.Size;
+                                current.PhienBanNguon = file.Version; current.MaKiemTraNguon = file.Checksum; current.NgaySuaNguon = file.ModifiedTime;
+                                current.TrangThaiNhapAnh = error == null ? TrangThaiXuLy.HoanThanh : TrangThaiXuLy.ThatBai;
+                                if (!wasImported) { current.TrangThaiNhanDien = TrangThaiXuLy.ChoXuLy; current.SoKhuonMat = 0; } current.NgayXuLy = DateTime.UtcNow;
+                                current.MaLoi = error?.Code; current.NoiDungLoi = error?.Message;
+                                current.DuongDanAnhNho = preview?.Thumbnail ?? current.DuongDanAnhNho; current.DuongDanAnhXemTruoc = preview?.Preview;
+                                current.ChieuRong = preview?.Width ?? 0; current.ChieuCao = preview?.Height ?? 0;
+                                if (error == null && current.TrangThaiNhanDien != TrangThaiXuLy.HoanThanh && faceOptions?.Value.AutoScan == true && plan.GoiDichVu.ChoPhepTimKhuonMat &&
+                                    !await db.CongViecNens.AnyAsync(x => x.HinhAnhId == current.Id && x.LoaiCongViec == LoaiCongViec.XuLyKhuonMat && (x.TrangThai == TrangThaiCongViec.ChoXuLy || x.TrangThai == TrangThaiCongViec.DangChay),ct))
+                                    db.CongViecNens.Add(new CongViecNen { AlbumId = album.Id, HinhAnh = current, LoaiCongViec = LoaiCongViec.XuLyKhuonMat });
+                            }, ct);
+                        }
+                        catch { if (preview != null) { await storage.DeleteAsync(preview.Thumbnail); if (reusedOriginal == null) await storage.DeleteAsync(preview.Preview); } throw; }
+                        if (photo == null) photoCount++;
+                        if (preview != null) { if (oldThumbnail != preview.Thumbnail) await storage.DeleteAsync(oldThumbnail); if (oldOriginal != preview.Preview) await storage.DeleteAsync(oldOriginal); }
                     }
-                    catch { if (preview != null) { await storage.DeleteAsync(preview.Thumbnail); if (reusedOriginal == null) await storage.DeleteAsync(preview.Preview); } throw; }
-                    if (photo == null) photoCount++;
-                    if (preview != null) { if (oldThumbnail != preview.Thumbnail) await storage.DeleteAsync(oldThumbnail); if (oldOriginal != preview.Preview) await storage.DeleteAsync(oldOriginal); }
-                }
-                token = page.NextPageToken;
-                if (token != null && !tokens.Add(token)) throw new DriveException("DRIVE_PAGINATION", "Drive trả về trang dữ liệu lặp lại. Hãy thử đồng bộ lại.");
-                await CommitAsync(job, worker, _ => Task.CompletedTask, ct);
-            } while (token != null);
+                    token = page.NextPageToken;
+                    if (token != null && !tokens.Add(token)) throw new DriveException("DRIVE_PAGINATION", "Drive trả về trang dữ liệu lặp lại. Hãy thử đồng bộ lại.");
+                    await CommitAsync(job, worker, _ => Task.CompletedTask, ct);
+                } while (token != null);
+            }
             if (job.HinhAnhId != null && !found) throw new DriveException("DRIVE_FILE_MISSING", "Ảnh không còn nằm trong thư mục Drive.");
             await CommitAsync(job, worker, async a => {
                 a.TrangThai = TrangThaiAlbum.SanSangMotPhan;

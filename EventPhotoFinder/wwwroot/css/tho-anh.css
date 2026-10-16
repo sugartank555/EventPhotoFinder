@@ -65,6 +65,7 @@ body.viewer-open{overflow:hidden}
 .face-search-row .selfie-camera-control{min-width:0;align-self:end}
 .face-search-row .selfie-camera-control>span{flex-basis:100%;overflow-wrap:anywhere;font-size:11px}
 .face-search-row [data-camera-selection]:empty{display:none}
+.drive-folder-picker{min-width:0;margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:8px}.drive-folder-picker legend{float:none;width:auto;padding:0 5px;font-size:14px;font-weight:600}.drive-folder-choice{display:flex;align-items:flex-start;gap:10px;padding:9px 0;margin:0;font-size:13px;cursor:pointer}.drive-folder-choice input{flex-shrink:0;margin-top:4px;accent-color:var(--green)}.drive-folder-choice span{overflow-wrap:anywhere;min-width:0}.drive-child-folders{max-height:280px;overflow-y:auto;overscroll-behavior:contain}.drive-child-folders .drive-folder-choice{border-top:1px solid var(--line)}.drive-folder-picker .small{margin:10px 0}.drive-folder-picker [hidden]{display:none!important}
 .face-search-row input[type=file]{width:100%;min-width:0}
 .face-threshold{width:100px;flex-shrink:0}
 .face-search-row .form-control{padding:7px 10px;min-height:36px}
