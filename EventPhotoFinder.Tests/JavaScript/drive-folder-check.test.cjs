@@ -54,8 +54,8 @@ test('child folders paginate, preserve choices and clear them when parent link c
     const ui = setup(async (method, link, token) => method === 'CheckFolder' ? { status: 'public', message: 'Public' }
         : { folders: [{ id: token ? 'b' : 'a', name: token ? 'Máy B' : '<img src=x>' }], nextPageToken: token ? null : 'next' }, true);
     ui.change('parent'); await ui.flush();
-    assert.equal(ui.folderList.children[0].children[1].textContent, '<img src=x>');
-    const box = ui.folderList.children[0].children[0]; box.checked = true; box.listeners.change();
+    assert.equal(ui.folderList.children[0].children[0].children[1].children[1].textContent, '<img src=x>');
+    const box = ui.folderList.children[0].children[0].children[0]; box.checked = true; box.listeners.change();
     ui.rootChoice.checked = false; ui.rootChoice.listeners.change();
     assert.equal(ui.submit.disabled, false);
     assert.equal(ui.picker.children[0].children[0].value, 'a');
@@ -67,6 +67,31 @@ test('child folders paginate, preserve choices and clear them when parent link c
     ui.change('different-parent');
     assert.equal(ui.picker.children[0].children.length, 0);
     assert.equal(ui.rootChoice.checked, true);
+});
+
+test('opening folders reads successive levels until a leaf and posts its verified ancestry', async () => {
+    const calls = [];
+    const ui = setup(async (method, link) => {
+        if (method === 'CheckFolder') return { status: 'public', message: 'Public' };
+        calls.push(link);
+        const id = link.match(/\/folders\/([^?]+)/)?.[1];
+        return { folders: id === 'parent' ? [{ id: 'child', name: 'SOCIAL', resourceKey: 'child-key' }]
+            : id === 'child' ? [{ id: 'leaf', name: 'Ảnh cuối' }] : [], nextPageToken: null };
+    }, true);
+    ui.change('https://drive.google.com/drive/folders/parent'); await ui.flush();
+    const child = ui.folderList.children[0];
+    child.children[0].children[1].listeners.click(); await ui.flush();
+    assert.equal(calls[1], 'https://drive.google.com/drive/folders/child?resourcekey=child-key');
+    const leaf = child.children[1].children[1].children[0];
+    const leafBox = leaf.children[0].children[0]; leafBox.checked = true; leafBox.listeners.change(); await ui.flush();
+    assert.match(leaf.children[1].children[0].textContent, /Đã đến thư mục cuối/);
+    const fields = ui.picker.children[0].children;
+    assert.equal(fields.find(x => x.name === 'SelectedDriveFolderIds').value, 'leaf');
+    assert.equal(fields.find(x => x.name === 'SelectedDriveFolderPaths').value, 'parent/child/leaf');
+    const previous = calls.length;
+    child.children[0].children[1].listeners.click();
+    child.children[0].children[1].listeners.click(); await ui.flush();
+    assert.equal(calls.length, previous, 'reopening an already loaded folder does not request it again');
 });
 
 test('a stale success cannot approve a new private link', async () => {

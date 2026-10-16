@@ -42,7 +42,7 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
             if (check.Status != "public") ModelState.AddModelError(nameof(form.LinkThuMucDrive), check.Message);
             else
             {
-                try { form.VerifiedDriveFolders = await DriveFolderSelection.ResolveAsync(drive, form.LinkThuMucDrive, form.IncludeDriveRoot, form.SelectedDriveFolderIds, ct); }
+                try { form.VerifiedDriveFolders = await DriveFolderSelection.ResolveAsync(drive, form.LinkThuMucDrive, form.IncludeDriveRoot, form.SelectedDriveFolderIds, ct, form.SelectedDriveFolderPaths); }
                 catch (PhotographerException ex) { ModelState.AddModelError(nameof(form.SelectedDriveFolderIds), ex.Message); }
                 catch (DriveException) { ModelState.AddModelError(nameof(form.SelectedDriveFolderIds), "Chưa xác minh được thư mục đã chọn. Kiểm tra quyền chia sẻ và thử lại."); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested) { ModelState.AddModelError(nameof(form.SelectedDriveFolderIds), "Google Drive phản hồi quá lâu. Vui lòng thử lại."); }

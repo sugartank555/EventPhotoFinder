@@ -16,8 +16,9 @@
     const selected = new Set(picker ? JSON.parse(picker.dataset.selectedFolders || '[]') : []);
     const postedSelection = picker ? document.createElement('div') : null;
     if (picker) picker.append(postedSelection);
-    let nextPage = null, folderVersion = 0;
-    const seenFolders = new Set(), seenPages = new Set();
+    let rootBranch, nodeNumber = 0;
+    const selectedPaths = new Map((picker ? JSON.parse(picker.dataset.selectedPaths || '[]') : []).map(path => [path.split('/').at(-1), path]));
+
     const connection = new signalR.HubConnectionBuilder().withUrl(panel.dataset.hubUrl)
         .withAutomaticReconnect([0, 2000, 5000]).build();
     let version = 0, timer, active = true, queue = Promise.resolve(), state = 'idle';
@@ -40,52 +41,102 @@
         selected.forEach(id => {
             const hidden = document.createElement('input'); hidden.type = 'hidden';
             hidden.name = 'SelectedDriveFolderIds'; hidden.value = id; postedSelection.append(hidden);
+            if (selectedPaths.has(id)) {
+                const path = document.createElement('input'); path.type = 'hidden';
+                path.name = 'SelectedDriveFolderPaths'; path.value = selectedPaths.get(id); postedSelection.append(path);
+            }
         });
         picker.querySelector('[data-drive-selection-count]').textContent = `${rootChoice.checked ? 'Có lấy ảnh trong thư mục mẹ · ' : ''}Đã chọn ${selected.size}/50 thư mục con`;
         submit.disabled = ['checking', 'invalid', 'inaccessible'].includes(state) || (!rootChoice.checked && !selected.size);
     }
 
-    async function browse(request, link, token = null) {
-        if (!picker || !active || request !== version) return;
-        const browseVersion = ++folderVersion;
-        more.disabled = true;
-        folderMessage.textContent = 'Đang đọc danh sách thư mục con…';
-        try {
-            const result = await connection.invoke('BrowseFolders', link, token);
-            if (!active || request !== version || browseVersion !== folderVersion) return;
-            for (const folder of result.folders) {
-                if (seenFolders.has(folder.id)) continue;
-                seenFolders.add(folder.id);
-                const label = document.createElement('label'); label.className = 'drive-folder-choice';
-                const box = document.createElement('input'); box.type = 'checkbox'; box.value = folder.id;
-                box.checked = selected.has(folder.id);
-                const name = document.createElement('span'); name.textContent = folder.name;
-                box.addEventListener('change', () => {
-                    if (box.checked && selected.size >= 50) {
-                        box.checked = false; folderMessage.textContent = 'Chọn tối đa 50 thư mục con cho một album.'; return;
-                    }
-                    if (box.checked) selected.add(folder.id); else selected.delete(folder.id);
-                    selectionChanged();
-                });
-                label.append(box, name); folderList.append(label);
-            }
-            nextPage = result.nextPageToken || null;
-            if (nextPage && seenPages.has(nextPage)) throw new Error('Repeated page');
-            if (nextPage) seenPages.add(nextPage);
-            more.hidden = !nextPage;
-            folderMessage.textContent = seenFolders.size ? `Đã tìm thấy ${seenFolders.size} thư mục con${nextPage ? ' · bấm Xem thêm để tải tiếp' : ''}. Chọn các thư mục cần lấy ảnh.`
-                : 'Không có thư mục con có thể truy cập. Bạn vẫn có thể lấy ảnh trực tiếp trong thư mục mẹ.';
-        } catch {
-            if (active && request === version) folderMessage.textContent = 'Chưa tải được danh sách thư mục con. Kiểm tra quyền chia sẻ và bấm Kiểm tra lại.';
-        } finally { if (request === version) more.disabled = false; }
+    function folderLink(folder) {
+        return 'https://drive.google.com/drive/folders/' + encodeURIComponent(folder.id)
+            + (folder.resourceKey ? '?resourcekey=' + encodeURIComponent(folder.resourceKey) : '');
     }
 
+    function branch(link, path, list, text, button) {
+        return { link, path, list, text, button, nextPage: null, loaded: false, loading: false, seen: new Set(), pages: new Set() };
+    }
+
+    function enqueueBranch(request, target) {
+        if (target.loading) return;
+        target.loading = true; target.button.disabled = true;
+        target.text.textContent = 'Đang kiểm tra các thư mục bên trong…';
+        queue = queue.catch(() => {}).then(() => browse(request, target));
+    }
+
+    function addFolder(request, target, folder) {
+        if (target.seen.has(folder.id) || target.path.includes(folder.id)) return;
+        target.seen.add(folder.id);
+        const path = [...target.path, folder.id];
+        const node = document.createElement('div'); node.className = 'drive-folder-node';
+        const row = document.createElement('div'); row.className = 'drive-folder-row';
+        const box = document.createElement('input'); box.type = 'checkbox'; box.value = folder.id;
+        box.checked = selected.has(folder.id); box.setAttribute('aria-label', 'Lấy ảnh trong thư mục ' + folder.name);
+        if (box.checked) selectedPaths.set(folder.id, path.join('/'));
+        const open = document.createElement('button'); open.type = 'button'; open.className = 'drive-folder-open';
+        const arrow = document.createElement('span'); arrow.textContent = '▸'; arrow.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span'); name.textContent = folder.name;
+        open.append(arrow, name); open.setAttribute('aria-expanded', 'false');
+        const children = document.createElement('div'); children.className = 'drive-folder-children'; children.hidden = true;
+        children.id = 'drive-folder-children-' + (++nodeNumber); open.setAttribute('aria-controls', children.id);
+        const text = document.createElement('p'); text.className = 'small muted'; text.setAttribute('role', 'status');
+        const list = document.createElement('div');
+        const loadMore = document.createElement('button'); loadMore.type = 'button';
+        loadMore.className = 'btn btn-sm btn-outline-secondary'; loadMore.textContent = 'Xem thêm thư mục'; loadMore.hidden = true;
+        children.append(text, list, loadMore);
+        const nested = branch(folderLink(folder), path, list, text, loadMore);
+        function expand(force = false) {
+            const showChildren = force || children.hidden;
+            children.hidden = !showChildren;
+            open.setAttribute('aria-expanded', String(showChildren)); arrow.textContent = showChildren ? '▾' : '▸';
+            if (showChildren && !nested.loaded && !nested.loading) {
+                if (path.length >= 128) { text.textContent = 'Nhánh thư mục quá sâu. Hãy dán link thư mục này làm thư mục mẹ.'; return; }
+                enqueueBranch(request, nested);
+            }
+        }
+        open.addEventListener('click', () => expand());
+        box.addEventListener('change', () => {
+            if (box.checked && selected.size >= 50 && !selected.has(folder.id)) {
+                box.checked = false; folderMessage.textContent = 'Chọn tối đa 50 thư mục cho một album.'; return;
+            }
+            if (box.checked) { selected.add(folder.id); selectedPaths.set(folder.id, path.join('/')); expand(true); }
+            else { selected.delete(folder.id); selectedPaths.delete(folder.id); }
+            selectionChanged();
+        });
+        loadMore.addEventListener('click', () => { if (!nested.loaded || nested.nextPage) enqueueBranch(request, nested); });
+        row.append(box, open); node.append(row, children); target.list.append(node);
+    }
+
+    async function browse(request, target) {
+        if (!picker || !active || request !== version) { target.loading = false; return; }
+        target.loading = true; target.button.disabled = true;
+        target.text.textContent = 'Đang kiểm tra các thư mục bên trong…';
+        try {
+            const result = await connection.invoke('BrowseFolders', target.link, target.nextPage);
+            if (!active || request !== version) return;
+            for (const folder of result.folders) addFolder(request, target, folder);
+            target.nextPage = result.nextPageToken || null;
+            if (target.nextPage && target.pages.has(target.nextPage)) throw new Error('Repeated page');
+            if (target.nextPage) target.pages.add(target.nextPage);
+            target.loaded = true; target.button.hidden = !target.nextPage; target.button.textContent = 'Xem thêm thư mục';
+            target.text.textContent = target.seen.size ? `Có ${target.seen.size} thư mục con${target.nextPage ? ' · bấm Xem thêm để tải tiếp' : ''}. Bấm tên thư mục để mở tiếp.`
+                : 'Đã đến thư mục cuối: không có thư mục con có thể truy cập. Tích chọn thư mục này để lấy ảnh trong đó.';
+            selectionChanged();
+        } catch {
+            if (active && request === version) {
+                target.text.textContent = 'Chưa kiểm tra được thư mục bên trong. Kiểm tra quyền chia sẻ hoặc bấm Thử lại.';
+                target.button.hidden = false; target.button.textContent = 'Thử lại';
+            }
+        } finally { target.loading = false; target.button.disabled = false; }
+    }
     function schedule() {
         const request = ++version;
         clearTimeout(timer);
         const link = input.value.trim();
         if (picker) {
-            ++folderVersion; nextPage = null; seenFolders.clear(); seenPages.clear();
+            rootBranch = branch(link, [link.match(/\/folders\/([A-Za-z0-9_-]+)/)?.[1] || ''], folderList, folderMessage, more);
             folderList.replaceChildren(); more.hidden = true;
             folderMessage.textContent = link ? 'Đang chờ kiểm tra link thư mục mẹ…' : 'Dán link để xem các thư mục con có thể truy cập.';
             selectionChanged();
@@ -102,7 +153,7 @@
                     if (!active || request !== version) return;
                     if (!['public', 'invalid', 'inaccessible', 'error'].includes(result.status)) throw new Error('Unknown status');
                     show(result.status, result.message);
-                    if (result.status === 'public') await browse(request, link);
+                    if (result.status === 'public' && picker) await browse(request, rootBranch);
                     else if (folderMessage) folderMessage.textContent = 'Cần truy cập được thư mục mẹ trước khi chọn thư mục con.';
                 } catch {
                     if (active && request === version)
@@ -112,13 +163,9 @@
         }, 650);
     }
 
-    input.addEventListener('input', () => { selected.clear(); if (rootChoice) rootChoice.checked = true; schedule(); });
+    input.addEventListener('input', () => { selected.clear(); selectedPaths.clear(); if (rootChoice) rootChoice.checked = true; schedule(); });
     rootChoice?.addEventListener('change', selectionChanged);
-    more?.addEventListener('click', () => {
-        if (!nextPage) return;
-        const request = version, link = input.value.trim(), token = nextPage;
-        queue = queue.catch(() => {}).then(() => browse(request, link, token));
-    });
+    more?.addEventListener('click', () => { if (rootBranch) enqueueBranch(version, rootBranch); });
     retry.addEventListener('click', schedule);
     connection.onreconnecting(() => {
         if (active && input.value.trim()) {

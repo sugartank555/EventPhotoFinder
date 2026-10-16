@@ -1,11 +1,11 @@
 # Chọn thư mục con Google Drive
 
-Trong Tạo album, dán link thư mục mẹ và chờ dấu kiểm truy cập công khai. Danh sách thư mục con trực tiếp được tải qua SignalR. Dùng **Xem thêm thư mục** nếu danh sách còn trang tiếp theo.
+Trong Tạo album, dán link thư mục mẹ và chờ dấu kiểm truy cập công khai. Danh sách thư mục con được tải qua SignalR. Bấm tên hoặc tích chọn một thư mục để kiểm tra và mở cấp tiếp theo; tiếp tục mở các nhánh đến khi có thông báo đã đến thư mục cuối. Mỗi nhánh có **Xem thêm thư mục** nếu còn trang dữ liệu.
 
 - Mặc định lấy ảnh trực tiếp trong thư mục mẹ; có thể bỏ chọn mục này.
-- Chọn tối đa 50 thư mục con. Không chọn thư mục nào và bỏ thư mục mẹ thì không thể lưu.
-- Ảnh JPEG/PNG trực tiếp trong các thư mục được chọn được gộp vào một album. Không tự duyệt sâu thêm hoặc đi theo shortcut.
-- Máy chủ kiểm tra lại các ID được chọn có trong danh sách con của thư mục mẹ trước khi lưu; resource key lấy từ Google Drive, không tin dữ liệu client.
+- Chọn tối đa 50 thư mục ở mọi cấp. Không chọn thư mục nào và bỏ thư mục mẹ thì không thể lưu.
+- Tích chọn chỉ lấy ảnh JPEG/PNG trực tiếp trong thư mục đó. Muốn lấy ảnh ở nhánh sâu hơn, mở và chọn chính thư mục chứa ảnh; không tự chọn toàn bộ nhánh hoặc đi theo shortcut.
+- Máy chủ kiểm tra lại từng quan hệ cha–con trong đường dẫn từ thư mục mẹ đến thư mục được chọn trước khi lưu. Resource key lấy từ Google Drive, không tin dữ liệu client; đường dẫn lặp hoặc không thuộc nhánh bị từ chối.
 - Danh sách nguồn được lưu theo album, giữ nguyên khi đồng bộ lại. Ảnh trùng mã tệp Drive chỉ nhập một lần, hạn mức ảnh/album áp dụng chung cho mọi nguồn.
 - Album cũ không có danh sách nguồn tiếp tục lấy ảnh trực tiếp trong thư mục ban đầu.
 
@@ -18,3 +18,5 @@ dotnet ef database update --project EventPhotoFinder --startup-project EventPhot
 ```
 
 Chạy lệnh trong môi trường có đúng cấu hình kết nối cơ sở dữ liệu cần cập nhật. Việc tạo migration trong mã nguồn không tự cập nhật database của VPS.
+
+Tính năng mở cây thư mục nhiều cấp dùng lại cột JSON của migration này, không cần migration hay câu SQL bổ sung.

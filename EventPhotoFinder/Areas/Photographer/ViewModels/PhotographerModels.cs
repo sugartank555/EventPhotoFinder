@@ -56,6 +56,7 @@ public class AlbumVM
     public string LinkThuMucDrive { get; set; } = "";
     public bool IncludeDriveRoot { get; set; } = true;
     [MaxLength(50)] public List<string> SelectedDriveFolderIds { get; set; } = new();
+    [MaxLength(50)] public List<string> SelectedDriveFolderPaths { get; set; } = new();
     [BindNever] public List<EventPhotoFinder.Services.GoogleDrive.DriveFolder>? VerifiedDriveFolders { get; set; }
     [Required, DataType(DataType.Date)] public DateTime NgayHetHan { get; set; } = PhotographerUi.HomNay.AddDays(6);
     public bool ChoPhepTaiAnh { get; set; } = true;
