@@ -218,11 +218,13 @@
     const progress = document.querySelector('[data-progress-url]');
     if (!progress) return;
     let stopped = false, finished = false, pollGeneration = 0, pollTimer, controller;
-    const later = () => { clearTimeout(pollTimer); if (!stopped) pollTimer = setTimeout(poll, 1000); };
+    let socketOnline = false, requested = false;
+    const later = () => { clearTimeout(pollTimer); if (!stopped && !socketOnline) pollTimer = setTimeout(poll, 1000); };
     let failures = 0;
     let galleryState = "";
     async function poll() {
-        if (stopped) return;
+        if (stopped || controller) return;
+        requested = false;
         if (document.hidden) { later(); return; }
         const feedback = document.getElementById('poll-status');
         const version = pollGeneration;
@@ -287,17 +289,35 @@
             const importSummary = document.querySelector('[data-import-summary]');
             if (importSummary) importSummary.textContent = `Nhập ảnh: ${state.nhapThanhCong} thành công · ${state.nhapLoi} lỗi · ${state.nhapCho} đang chờ (trong số ảnh đã đọc từ Drive)`;
             failures = 0;
-            feedback.textContent = state.thongBao || (state.dangXuLy ? 'Đang tải ảnh từ Drive. Ảnh sẽ tự hiện khi tải xong.' : 'Đã cập nhật ảnh và tiến trình mới nhất.');
-            if (!state.dangXuLy) { stopped = true; finished = true; return; }
+            feedback.textContent = state.thongBao || (state.dangXuLy ? (socketOnline ? '● Đang cập nhật trực tiếp tiến trình xử lý.' : 'Đang cập nhật tiến trình xử lý…') : 'Đã cập nhật ảnh và tiến trình mới nhất.');
+            if (!state.dangXuLy && !socketOnline) { stopped = true; finished = true; return; }
         } catch {
             if (stopped || version !== pollGeneration) return;
             failures++;
             feedback.textContent = 'Chưa cập nhật được tiến trình. Thử tải lại trang hoặc đăng nhập lại.';
             if (failures >= 3) { stopped = true; return; }
-        } finally { clearTimeout(deadline); if (controller === request) controller = null; }
+        } finally {
+            clearTimeout(deadline); if (controller === request) controller = null;
+            if (requested && !stopped) queueMicrotask(poll);
+        }
         if (version !== pollGeneration) return;
         later();
     }
+    document.addEventListener('processing-connection', event => {
+        socketOnline = event.detail.online;
+        clearTimeout(pollTimer);
+        if (event.detail.paused) { stopped = true; controller?.abort(); return; }
+        if (!socketOnline) { stopped = false; finished = false; failures = 0; later(); }
+    });
+    document.addEventListener('processing-update', event => {
+        const state = event.detail.photos;
+        if (state) {
+            progress.querySelectorAll('[data-count]').forEach(element => { element.textContent = Number(state[element.dataset.count]).toLocaleString('vi-VN'); });
+            const summary = document.querySelector('[data-import-summary]');
+            if (summary) summary.textContent = `Nhập ảnh: ${state.nhapThanhCong} thành công · ${state.nhapLoi} lỗi · ${state.nhapCho} đang chờ (trong số ảnh đã đọc từ Drive)`;
+        }
+        stopped = false; finished = false; failures = 0; requested = true; poll();
+    });
     poll();
     window.addEventListener('pagehide', () => { stopped = true; pollGeneration++; clearTimeout(pollTimer); controller?.abort(); });
     window.addEventListener('pageshow', event => { if (event.persisted && !finished) { stopped = false; failures = 0; later(); } });

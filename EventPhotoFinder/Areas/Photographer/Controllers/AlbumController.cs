@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using QRCoder;
+using EventPhotoFinder.Services.GoogleDrive;
 
 namespace EventPhotoFinder.Areas.Photographer.Controllers;
-public class AlbumController(UngDungDbContext db, PhotographerAlbumService albums, ShareLinkService links, IOptions<PhotographerOptions> options) : CoSoThoAnhController(db)
+public class AlbumController(UngDungDbContext db, PhotographerAlbumService albums, ShareLinkService links, IOptions<PhotographerOptions> options, IGoogleDriveClient drive) : CoSoThoAnhController(db)
 {
     [HttpGet] public async Task<IActionResult> Index(string? timKiem, TrangThaiAlbum? trangThai, int trang = 1, CancellationToken ct = default,string? thoiHan=null)
     {
@@ -35,6 +36,11 @@ public class AlbumController(UngDungDbContext db, PhotographerAlbumService album
     }
     [HttpPost] public async Task<IActionResult> TaoMoi(AlbumVM form, CancellationToken ct)
     {
+        if (ModelState.IsValid)
+        {
+            var check = await DriveFolderCheck.CheckAsync(drive, form.LinkThuMucDrive, ct);
+            if (check.Status != "public") ModelState.AddModelError(nameof(form.LinkThuMucDrive), check.Message);
+        }
         if (ModelState.IsValid)
         {
             try { var id = await albums.CreateAsync(StudioId, form, ct); TempData["ThanhCong"] = "Đã lưu album. Ảnh từ Drive sẽ tự hiện dần tại đây."; return RedirectToAction(nameof(ChiTiet), new { id }); }

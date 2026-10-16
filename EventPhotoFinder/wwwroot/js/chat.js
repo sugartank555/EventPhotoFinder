@@ -2,6 +2,7 @@
     'use strict';
     const root = document.querySelector('[data-chat]');
     if (!root) return;
+    function initialize() {
     const admin = root.dataset.admin === 'true';
     const userId = Number(root.dataset.userId);
     const messages = document.getElementById('chat-messages');
@@ -126,4 +127,7 @@
         error(ex) { if (connection.state !== 'Connected') ready = false; controls(); fail(ex); },
         suspended() { ready = false; generation++; listVersion++; loading = false; sending = false; clearTimeout(searchTimer); controls(); }
     });
+    }
+    if (root.closest('[data-inline-chat-panel]')) document.addEventListener('public-chat-open', initialize, { once: true });
+    else initialize();
 })();

@@ -327,7 +327,15 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             using var bitmap = new SKBitmap(30,20); using var canvas = new SKCanvas(bitmap); canvas.Clear(SKColors.Green);
             using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg,90); return Task.FromResult<byte[]?>(data.ToArray());
         }
-        public Task CheckFolderAsync(string id, string? key, CancellationToken ct) => Task.CompletedTask;
+        public string? FolderError;
+        public int FolderChecks;
+        public string? LastResourceKey;
+        public Task CheckFolderAsync(string id, string? key, CancellationToken ct)
+        {
+            FolderChecks++; LastResourceKey = key;
+            if (FolderError != null) throw new DriveException(FolderError, "Test Drive failure");
+            return Task.CompletedTask;
+        }
         public Task<DrivePage> ListAsync(string id, string? key, string? token, CancellationToken ct) => Task.FromResult(token == null
             ? new DrivePage(Array.Empty<DriveImage>(), "second-page")
             : new DrivePage(new[]{new DriveImage("real-file", "real-file.jpg", "image/jpeg", 100, null, "v1", "checksum", DateTime.UtcNow, true)}, null));
@@ -344,6 +352,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
         _connection = new SqliteConnection("Data Source=:memory:"); await _connection.OpenAsync();
         _server = new TestServer(new WebHostBuilder().UseContentRoot(_root).UseEnvironment("Testing").ConfigureServices(services => {
             services.AddLogging(); services.AddDataProtection().UseEphemeralDataProtectionProvider();
+            services.AddSignalR();
             services.AddDbContext<UngDungDbContext>(options => options.UseSqlite(_connection));
             services.AddControllersWithViews().AddApplicationPart(typeof(EventPhotoFinder.Controllers.HomeController).Assembly);
             services.Configure<PhotographerOptions>(o => { o.DataRoot = "App_Data"; o.PublicBaseUrl = "https://photos.example.test"; });
@@ -361,7 +370,11 @@ public sealed partial class PhotographerTests : IAsyncLifetime
         }).Configure(app => {
             app.Use(async(context,next)=>{EventPhotoFinder.Services.ResponseSecurity.Apply(context);await next();});
             app.UseRouting(); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
-            app.UseEndpoints(endpoints => endpoints.MapControllerRoute("areas", "{area:exists}/{controller=BangDieuKhien}/{action=Index}/{id?}"));
+            app.UseEndpoints(endpoints => {
+                endpoints.MapHub<EventPhotoFinder.Hubs.DriveFolderHub>("/hubs/drive-folder");
+                endpoints.MapHub<EventPhotoFinder.Hubs.ProcessingHub>("/hubs/processing");
+                endpoints.MapControllerRoute("areas", "{area:exists}/{controller=BangDieuKhien}/{action=Index}/{id?}");
+            });
             app.UseEndpoints(endpoints => endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}"));
         }));
         _client = _server.CreateClient();

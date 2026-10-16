@@ -4,9 +4,24 @@
         <span>Chat tư vấn</span><span class="cd-chat-chevron" aria-hidden="true">⌃</span>
     </summary>
     <div class="cd-chat-popover" data-lenis-prevent>
+        <div data-inline-chat-options>
         <p class="cd-kicker">HỖ TRỢ CDSHOT</p>
         <h2>Cần tư vấn gói dịch vụ?</h2>
         <p>Chọn kênh liên hệ thuận tiện. Bạn có thể để lại tin nhắn để được phản hồi sau.</p>
         <partial name="_ContactOptions" model='@string.Empty' />
+        </div>
+        <div data-inline-chat-panel hidden>
+            <div class="cd-inline-chat-toolbar"><button type="button" data-inline-chat-back>← Kênh liên hệ</button><button type="button" data-inline-chat-close aria-label="Đóng khung chat">×</button></div>
+            @if (User.IsInRole("ThoAnh") || User.IsInRole("QuanTriVien"))
+            {
+                <partial name="_Chat" />
+            }
+            else
+            {
+                <h2>Chat với CDShot</h2>
+                <p>Đăng nhập tài khoản studio để chat trực tiếp và lưu lại cuộc trò chuyện.</p>
+                <a class="cd-button cd-button--dark" asp-area="" asp-controller="TaiKhoan" asp-action="DangNhap" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">Đăng nhập để chat</a>
+            }
+        </div>
     </div>
 </details>

@@ -1,3 +1,7 @@
 @model AlbumVM
 @{ViewData["Title"]="Tạo album";}
 <div class="page-heading"><div><a asp-action="Index" class="back-link">← Album sự kiện</a><h1>Tạo album mới</h1><p>Một đường link Drive. Khởi đầu cho những kỷ niệm được chia sẻ.</p></div></div><partial name="_Form" model="Model" />
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/drive-folder-check.js" asp-append-version="true"></script>
+}

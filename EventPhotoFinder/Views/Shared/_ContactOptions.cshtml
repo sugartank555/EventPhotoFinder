@@ -10,6 +10,6 @@
     var subject = string.IsNullOrWhiteSpace(Model) ? "Tư vấn dịch vụ CDShot" : $"Tư vấn mua gói {Model} — CDShot";
 }
 <div class="cd-contact-options">
-    <a href="@chatUrl"><strong>Tư vấn online qua live chat <span aria-hidden="true">↗</span></strong><small>@(User.Identity?.IsAuthenticated == true ? "Trao đổi với quản trị viên về gói phù hợp." : "Đăng nhập tài khoản studio để bắt đầu trò chuyện.")</small></a>
+    <a href="@chatUrl" data-inline-chat-open><strong>Tư vấn online qua live chat <span aria-hidden="true">↗</span></strong><small>@(User.Identity?.IsAuthenticated == true ? "Chat trực tiếp ngay tại đây với quản trị viên." : "Đăng nhập tài khoản studio để bắt đầu trò chuyện.")</small></a>
     <a href="mailto:@(email)?subject=@Uri.EscapeDataString(subject)"><strong>Liên hệ qua email <span aria-hidden="true">↗</span></strong><small>@email</small></a>
 </div>

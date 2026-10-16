@@ -16,7 +16,7 @@ public class CongViecController(UngDungDbContext db, PhotographerAlbumService al
         var model = new CongViecDanhSachVM { Tong = await query.CountAsync(ct), TrangThai = trangThai, AlbumId = albumId, KichThuoc = 20 };
         model.Trang = Math.Clamp(trang, 1, model.SoTrang);
         model.Jobs = await query.OrderByDescending(x => x.Id).Skip((model.Trang - 1) * model.KichThuoc).Take(model.KichThuoc).ToListAsync(ct);
-        return View(model);
+        return Request.Headers["X-Processing-Partial"] == "1" ? PartialView("_JobTable", model) : View(model);
     }
     [HttpPost] public async Task<IActionResult> ThuLai(long id, CancellationToken ct)
     {

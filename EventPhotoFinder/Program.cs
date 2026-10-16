@@ -184,6 +184,8 @@ app.Use(async (context, next) =>
     await next();
 });
 app.MapHub<EventPhotoFinder.Hubs.ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<EventPhotoFinder.Hubs.DriveFolderHub>("/hubs/drive-folder", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<EventPhotoFinder.Hubs.ProcessingHub>("/hubs/processing", options => options.CloseOnAuthenticationExpiration = true);
 
 // ========================================
 // 8. ROUTING CHO AREAS
