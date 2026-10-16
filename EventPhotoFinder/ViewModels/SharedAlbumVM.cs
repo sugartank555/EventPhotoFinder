@@ -2,6 +2,7 @@ using EventPhotoFinder.Models;
 namespace EventPhotoFinder.ViewModels;
 public sealed class SharedAlbumVM
 {
+    public HinhAnh? CoverPhoto { get; set; }
     public Album? Album{get;set;}
     public string Token{get;set;}="";
     public bool Locked{get;set;}

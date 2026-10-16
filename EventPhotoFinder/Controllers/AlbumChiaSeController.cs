@@ -79,6 +79,8 @@ public sealed class AlbumChiaSeController(UngDungDbContext db,SharedAlbumAccess 
     {
         var model=new SharedAlbumVM{Album=album,Token=token,Locked=grant==null,Filtered=grant?.Filtered==true,Error=error ?? (grant?.ResultsExpired==true ? "Kết quả lọc đã hết hạn hoặc album đã thay đổi. Vui lòng chọn ảnh khuôn mặt và lọc lại." : null)};
         if(grant==null)return model;
+        if (album.AnhBiaId is int coverId && SharedAlbumAccess.CanView(album, grant, coverId))
+            model.CoverPhoto = await db.HinhAnhs.AsNoTracking().SingleOrDefaultAsync(p => p.Id == coverId && p.AlbumId == album.Id && p.TrangThaiNhapAnh == TrangThaiXuLy.HoanThanh && p.DuongDanAnhNho != null, ct);
         model.FaceReady=includeFaceReady && engine.Ready && (await plans.ActivePlanAsync(album.StudioId,ct))?.GoiDichVu.ChoPhepTimKhuonMat==true;
         model.FaceIndexed=model.FaceReady && await db.KhuonMatAnhs.AsNoTracking().AnyAsync(f=>f.HinhAnh.AlbumId==album.Id && f.ConHieuLuc && f.HinhAnh.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh && f.HinhAnh.TrangThaiNhanDien==TrangThaiXuLy.HoanThanh && f.TenModel==FaceVectors.Model && f.PhienBanModel==FaceVectors.Version && f.PhienBanQuyTrinh==FaceVectors.Pipeline && f.SoChieuVector==128,ct);
         var query=db.HinhAnhs.AsNoTracking().Where(p=>p.AlbumId==album.Id && (p.TrangThaiNhapAnh==TrangThaiXuLy.HoanThanh || p.DuongDanAnhNho!=null && (p.TrangThaiNhapAnh==TrangThaiXuLy.ChoXuLy || p.TrangThaiNhapAnh==TrangThaiXuLy.DangXuLy)));
