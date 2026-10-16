@@ -217,11 +217,21 @@
     });
     const progress = document.querySelector('[data-progress-url]');
     if (!progress) return;
-    let stopped = false, finished = false, pollGeneration = 0, pollTimer, controller;
+    let stopped = false, finished = false, pollGeneration = 0, pollTimer, controller, requestDeadline;
     let socketOnline = false, requested = false;
     const later = () => { clearTimeout(pollTimer); if (!stopped && !socketOnline) pollTimer = setTimeout(poll, 1000); };
     let failures = 0;
     let galleryState = "";
+    function suspendProgress() {
+        stopped = true;
+        pollGeneration++;
+        requested = false;
+        clearTimeout(pollTimer);
+        clearTimeout(requestDeadline);
+        const abandoned = controller;
+        controller = null;
+        abandoned?.abort();
+    }
     async function poll() {
         if (stopped || controller) return;
         requested = false;
@@ -229,7 +239,7 @@
         const feedback = document.getElementById('poll-status');
         const version = pollGeneration;
         const request = controller = new AbortController();
-        const deadline = setTimeout(() => request.abort(), 15000);
+        const deadline = requestDeadline = setTimeout(() => request.abort(), 15000);
         try {
             const response = await fetch(progress.dataset.progressUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('unavailable');
@@ -298,7 +308,7 @@
             if (failures >= 3) { stopped = true; return; }
         } finally {
             clearTimeout(deadline); if (controller === request) controller = null;
-            if (requested && !stopped) queueMicrotask(poll);
+            if (version === pollGeneration && requested && !stopped) queueMicrotask(poll);
         }
         if (version !== pollGeneration) return;
         later();
@@ -306,7 +316,7 @@
     document.addEventListener('processing-connection', event => {
         socketOnline = event.detail.online;
         clearTimeout(pollTimer);
-        if (event.detail.paused) { stopped = true; controller?.abort(); return; }
+        if (event.detail.paused) { suspendProgress(); return; }
         if (!socketOnline) { stopped = false; finished = false; failures = 0; later(); }
     });
     document.addEventListener('processing-update', event => {
@@ -319,7 +329,7 @@
         stopped = false; finished = false; failures = 0; requested = true; poll();
     });
     poll();
-    window.addEventListener('pagehide', () => { stopped = true; pollGeneration++; clearTimeout(pollTimer); controller?.abort(); });
+    window.addEventListener('pagehide', suspendProgress);
     window.addEventListener('pageshow', event => { if (event.persisted && !finished) { stopped = false; failures = 0; later(); } });
 })();
 
