@@ -3,7 +3,7 @@
     var isAdmin = User.IsInRole("QuanTriVien");
 }
 <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true">
-<section class="chat-workspace" data-chat data-admin="@isAdmin.ToString().ToLowerInvariant()" data-user-id="@User.FindFirstValue(ClaimTypes.NameIdentifier)" data-hub-url="@Url.Content("~/hubs/chat")" aria-label="Tin nhắn hỗ trợ">
+<section class="chat-workspace" data-chat data-admin="@isAdmin.ToString().ToLowerInvariant()" data-user-id="@User.FindFirstValue(ClaimTypes.NameIdentifier)" data-photographer-id="@ViewData["ChatPhotographerId"]" data-hub-url="@Url.Content("~/hubs/chat")" aria-label="Tin nhắn hỗ trợ">
     @Html.AntiForgeryToken()
     @if (isAdmin)
     {

@@ -14,7 +14,9 @@
     const content = document.getElementById('chat-content');
     const send = document.getElementById('chat-send');
     const older = document.getElementById('chat-older');
-    let selected = admin ? null : userId;
+    const requestedPhotographer = Number(root.dataset.photographerId);
+    let selected = admin ? (Number.isSafeInteger(requestedPhotographer) && requestedPhotographer > 0 ? requestedPhotographer : null) : userId;
+    if (admin && selected) title.textContent = 'Trao đổi về yêu cầu đăng ký';
     let ready = false, loading = false, sending = false, generation = 0, listVersion = 0;
     let history = new Map(), pending = null;
     const unseen = new Set();

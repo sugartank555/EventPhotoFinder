@@ -1,0 +1,59 @@
+@model EventPhotoFinder.Models.YeuCauDangKyGoi
+@using EventPhotoFinder.Models
+@using EventPhotoFinder.Services.Photographer
+@{
+    var admin = ViewData["AdminRequest"] is true;
+    Layout = admin ? "~/Areas/Admin/Views/Shared/_LayoutAdmin.cshtml" : "~/Areas/Photographer/Views/Shared/_LayoutThoAnh.cshtml";
+    var terms = PlanRegistrationService.Terms(Model);
+    var expired = PlanRegistrationService.Expired(Model);
+    ViewData["Title"] = $"Đăng ký #DK{Model.Id:D6}";
+    if (admin) { ViewData["ChatPhotographerId"] = Model.Studio.NguoiDungId; }
+}
+<div class="page-heading"><div><span class="eyebrow">YÊU CẦU ĐĂNG KÝ</span><h1>#DK@(Model.Id.ToString("D6")) · @terms.TenGoi</h1><p>@PlanRegistrationService.Status(expired ? TrangThaiYeuCauGoi.HetHan : Model.TrangThai) @(admin ? $"· {Model.Studio.TenStudio}" : "")</p></div>
+<a asp-area="@(admin ? "Admin" : "Photographer")" asp-controller="@(admin ? "YeuCauGoi" : "GoiDichVu")" asp-action="@(admin ? "Index" : "YeuCau")">← Danh sách yêu cầu</a></div>
+@if(TempData["LoiYeuCau"] is string error){<div class="alert alert-danger" role="alert">@error</div>}
+<section class="@(admin ? "content-card" : "panel") mb-4">
+    <h2>Thông tin đăng ký</h2>
+    <p>Giá dự kiến: <strong>@PlanDisplay.Price(Model.GiaDeXuat)</strong> · Giá chốt: <strong>@(Model.GiaChot.HasValue ? PlanDisplay.Price(Model.GiaChot) : "Chờ CSKH xác nhận")</strong></p>
+    <p>@(Model.CachApDung == CachApDungGoi.ThayNgay ? "Đổi gói ngay sau thanh toán. Gói hiện tại kết thúc khi cấp gói mới; thời gian còn lại không tự chuyển sang gói mới." : "Nối tiếp sau các gói đã cấp còn thời hạn. Nếu chưa có gói còn thời hạn, gói mới được kích hoạt ngay sau thanh toán.")</p>
+    @if(Model.HanThanhToan.HasValue){<p>Hạn thanh toán: @Model.HanThanhToan.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p>}
+    @if(Model.DangKyGoi != null){<p><strong>Đã cấp gói:</strong> @Model.DangKyGoi.NgayBatDau.AddHours(7).ToString("dd/MM/yyyy HH:mm") → @Model.DangKyGoi.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p>}
+    @if(expired){<p class="text-danger">Yêu cầu đã hết hạn thanh toán. Nếu đã chuyển tiền, hãy nhắn CSKH để đối chiếu; không chuyển thêm tiền cho yêu cầu này.</p>}
+    <partial name="~/Areas/Photographer/Views/Shared/_PlanBenefits.cshtml" model="terms" />
+</section>
+@if(admin && Model.TrangThai == TrangThaiYeuCauGoi.ChoTuVan)
+{
+    <form asp-area="Admin" asp-controller="YeuCauGoi" asp-action="ChotGia" method="post" class="content-card mb-4">
+        <h2>Chốt giá và hướng dẫn thanh toán</h2><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="phienBan" value="@Model.PhienBan" />
+        <div class="mb-3"><label for="quote-price" class="form-label">Giá cuối cùng (VND)</label><input id="quote-price" name="giaChot" class="form-control" type="number" min="0" step="1" required value="@Model.GiaDeXuat" /></div>
+        <div class="mb-3"><label for="quote-instructions" class="form-label">Hướng dẫn thanh toán / thông tin đã thống nhất</label><textarea id="quote-instructions" name="huongDan" class="form-control" rows="3" maxlength="1000" required></textarea></div>
+        <p class="small muted">Giữ nguyên quyền lợi lúc khách gửi yêu cầu. Giá chốt có hiệu lực 7 ngày và được gửi vào chat; cần đổi giá thì hủy và tạo yêu cầu mới.</p><button class="btn btn-primary">Chốt giá và gửi khách</button>
+    </form>
+}
+@if(admin && Model.TrangThai == TrangThaiYeuCauGoi.ChoThanhToan && !expired)
+{
+    <form asp-area="Admin" asp-controller="YeuCauGoi" asp-action="KichHoat" method="post" class="content-card mb-4">
+        <h2>Xác nhận thanh toán và cấp gói</h2><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="phienBan" value="@Model.PhienBan" />
+        <div class="mb-3"><label for="payment-reference" class="form-label">Mã giao dịch đã đối chiếu</label><input id="payment-reference" name="maGiaoDich" class="form-control" maxlength="200" required="@(Model.GiaChot > 0)" /></div>
+        <label class="d-flex gap-2 mb-3"><input name="daNhanDuTien" value="true" type="checkbox" required /><span>Tôi đã kiểm tra giao dịch thực nhận đủ @PlanDisplay.Price(Model.GiaChot), hoặc xác nhận đây là gói miễn phí.</span></label>
+        <button class="btn btn-primary">Xác nhận và cấp gói</button>
+    </form>
+}
+@if(PlanRegistrationService.Pending(Model))
+{
+    <form asp-area="@(admin ? "Admin" : "Photographer")" asp-controller="@(admin ? "YeuCauGoi" : "GoiDichVu")" asp-action="@(admin ? "Huy" : "HuyYeuCau")" method="post" class="mb-4">
+        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="phienBan" value="@Model.PhienBan" /><button class="btn btn-outline-danger">@(expired ? "Đóng yêu cầu hết hạn" : "Hủy yêu cầu đăng ký")</button>
+        <p class="small muted mt-2">Nếu đã chuyển tiền, hãy liên hệ CSKH đối chiếu trước khi hủy. Hủy yêu cầu không tự hoàn tiền.</p>
+    </form>
+}
+<section class="@(admin ? "content-card" : "panel") mb-4"><h2>Lịch sử xử lý</h2>
+@foreach(var entry in Model.LichSu.OrderBy(x => x.NgayTao).ThenBy(x => x.Id))
+{ <article class="mb-3"><small>@entry.NgayTao.AddHours(7).ToString("dd/MM/yyyy HH:mm") · @entry.NguoiDung.HoTen</small><p style="white-space:pre-wrap;overflow-wrap:anywhere">@entry.NoiDung</p></article> }
+</section>
+<h2>Trao đổi với @(admin ? "khách hàng" : "CSKH")</h2>
+<partial name="_Chat" />
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+    <script src="~/js/chat-connection-lifecycle.js" asp-append-version="true"></script>
+    <script src="~/js/chat.js" asp-append-version="true"></script>
+}

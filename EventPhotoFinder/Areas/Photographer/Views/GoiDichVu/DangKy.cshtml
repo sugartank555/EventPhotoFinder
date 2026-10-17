@@ -1,0 +1,18 @@
+@model EventPhotoFinder.ViewModels.PlanRegistrationForm
+@{ ViewData["Title"] = "Đăng ký gói"; }
+<div class="page-heading"><div><span class="eyebrow">ĐĂNG KÝ DỊCH VỤ</span><h1>Đăng ký gói @Model.Goi!.TenGoi</h1><p>Gửi yêu cầu để CSKH xác nhận giá và hướng dẫn thanh toán.</p></div><a asp-action="Index">← Các gói dịch vụ</a></div>
+<div class="panel mb-4"><partial name="_PlanBenefits" model="Model.Goi" /></div>
+<form asp-action="DangKy" method="post" class="panel">
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <input type="hidden" asp-for="GoiDichVuId" />
+    <div class="mb-3"><label asp-for="CachApDung" class="form-label">Thời điểm áp dụng</label>
+        <select asp-for="CachApDung" class="form-select">
+            <option value="0">Nối tiếp sau các gói đã cấp còn thời hạn; chưa có gói thì dùng ngay</option>
+            <option value="1">Đổi gói ngay sau thanh toán — kết thúc gói hiện tại</option>
+        </select>
+        <p class="small muted mt-2">Đổi gói ngay: thời gian còn lại của gói cũ không tự chuyển sang gói mới. CSKH sẽ tư vấn giá chênh lệch trước khi bạn thanh toán.</p>
+    </div>
+    <div class="mb-3"><label asp-for="GhiChu" class="form-label">Ghi chú cho CSKH</label><textarea asp-for="GhiChu" class="form-control" rows="3" maxlength="1000" placeholder="Nhu cầu sử dụng hoặc câu hỏi về gói…"></textarea></div>
+    <label class="d-flex gap-2 mb-3"><input asp-for="DongY" /><span>Tôi đã đọc quyền lợi, thời hạn và cách áp dụng. Giá cuối cùng do CSKH xác nhận; gửi yêu cầu chưa kích hoạt gói.</span></label>
+    <button class="btn btn-primary" type="submit">Gửi yêu cầu đăng ký</button>
+</form>

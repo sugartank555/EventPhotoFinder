@@ -3,13 +3,13 @@
 @{ ViewData["Title"] = "Gói dịch vụ"; }
 <div class="page-heading">
     <div><span class="eyebrow">ĐỒNG HÀNH CÙNG STUDIO</span><h1>Gói dịch vụ của bạn</h1><p>Theo dõi quyền lợi, mức sử dụng và lựa chọn gói phù hợp.</p></div>
-    <a class="btn btn-primary" asp-controller="Chat" asp-action="Index">Liên hệ đổi hoặc gia hạn gói</a>
+    <a class="btn btn-primary" asp-action="YeuCau">Đăng ký của tôi</a>
 </div>
 <section class="panel plan-panel mb-4" aria-labelledby="current-plan-title">
     @if (Model.Goi == null)
     {
         <h2 id="current-plan-title">Chưa có gói dịch vụ còn hiệu lực</h2>
-        <p>Chọn gói bên dưới và liên hệ quản trị viên để được cấp hoặc gia hạn.</p>
+        <p>Chọn gói bên dưới để gửi yêu cầu đăng ký và nhận hướng dẫn từ CSKH.</p>
     }
     else
     {
@@ -37,12 +37,12 @@
                     <div><span class="eyebrow">GÓI DỊCH VỤ</span><h3>@plan.TenGoi</h3>
                     @if (!string.IsNullOrWhiteSpace(plan.MoTa)) { <p class="muted">@plan.MoTa</p> }</div>
                     <partial name="_PlanBenefits" model="plan" />
-                    <a class="btn btn-outline-primary" asp-controller="Chat" asp-action="Index">Tư vấn gói @plan.TenGoi →</a>
+                    <a class="btn btn-outline-primary" asp-action="DangKy" asp-route-goiDichVuId="@plan.Id">Đăng ký gói @plan.TenGoi →</a>
                 </article>
             }
         </div>
     }
-    <p class="small muted mt-3">Liên hệ quản trị viên để mua hoặc đổi gói. Hiện chưa hỗ trợ thanh toán trực tuyến. Hạn mức bằng 0 nghĩa là không có dung lượng hoặc lượt tương ứng.</p>
+    <p class="small muted mt-3">Gửi yêu cầu trực tiếp, trao đổi với CSKH và nhận hướng dẫn thanh toán. Gói chỉ được cấp sau khi xác nhận thanh toán hoặc xác nhận gói miễn phí. Hạn mức bằng 0 nghĩa là không có dung lượng hoặc lượt tương ứng.</p>
 </section>
 <section class="panel" aria-labelledby="plan-history-title">
     <div class="section-heading"><h2 id="plan-history-title">Lịch sử gói dịch vụ</h2><small>100 bản ghi gần nhất · giờ Việt Nam</small></div>

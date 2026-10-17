@@ -1,0 +1,27 @@
+@model List<EventPhotoFinder.Models.YeuCauDangKyGoi>
+@using EventPhotoFinder.Models
+@using EventPhotoFinder.Services.Photographer
+@{
+    var admin = ViewData["AdminRequest"] is true;
+    Layout = admin ? "~/Areas/Admin/Views/Shared/_LayoutAdmin.cshtml" : "~/Areas/Photographer/Views/Shared/_LayoutThoAnh.cshtml";
+    ViewData["Title"] = admin ? "Yêu cầu đăng ký gói" : "Đăng ký của tôi";
+}
+<div class="page-heading"><div><span class="eyebrow">ĐĂNG KÝ DỊCH VỤ</span><h1>@ViewData["Title"]</h1><p>Theo dõi yêu cầu, thanh toán và thời hạn gói được cấp.</p></div>
+    <a class="btn btn-outline-primary" asp-area="@(admin ? "Admin" : "Photographer")" asp-controller="@(admin ? "DangKyGoi" : "GoiDichVu")" asp-action="Index">@(admin ? "Lịch sử cấp gói" : "Chọn gói dịch vụ")</a>
+</div>
+@if (admin)
+{
+    <form method="get" class="content-card d-flex gap-2 mb-3"><label for="request-status" class="visually-hidden">Trạng thái</label><select id="request-status" name="trangThai" class="form-select"><option value="">Tất cả trạng thái</option>
+    @foreach (var state in Enum.GetValues<TrangThaiYeuCauGoi>()) { <option value="@((int)state)" selected="@(Context.Request.Query["trangThai"] == ((int)state).ToString())">@PlanRegistrationService.Status(state)</option> }
+    </select><button class="btn btn-primary">Lọc</button></form>
+}
+<section class="@(admin ? "content-card" : "panel")">
+<p class="small muted">@(admin ? "200" : "100") yêu cầu gần nhất · Giờ Việt Nam</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Mã yêu cầu</th>@if(admin){<th>Studio</th>}<th>Gói / thời hạn</th><th>Giá chốt</th><th>Trạng thái</th><th>Ngày gửi</th><th></th></tr></thead><tbody>
+@foreach (var item in Model)
+{
+    var terms = PlanRegistrationService.Terms(item);
+    <tr><td>#DK@(item.Id.ToString("D6"))</td>@if(admin){<td>@item.Studio.TenStudio</td>}<td>@terms.TenGoi / @terms.SoNgayHieuLuc ngày</td><td>@(item.GiaChot.HasValue ? PlanDisplay.Price(item.GiaChot) : "Chờ chốt giá")</td><td>@PlanRegistrationService.Status(PlanRegistrationService.Expired(item) ? TrangThaiYeuCauGoi.HetHan : item.TrangThai)</td><td>@item.NgayTao.AddHours(7).ToString("dd/MM/yyyy HH:mm")</td><td><a asp-area="@(admin ? "Admin" : "Photographer")" asp-controller="@(admin ? "YeuCauGoi" : "GoiDichVu")" asp-action="@(admin ? "ChiTiet" : "ChiTietYeuCau")" asp-route-id="@item.Id">Chi tiết →</a></td></tr>
+}
+@if(Model.Count == 0){<tr><td colspan="7">Chưa có yêu cầu đăng ký phù hợp.</td></tr>}
+</tbody></table></div></section>

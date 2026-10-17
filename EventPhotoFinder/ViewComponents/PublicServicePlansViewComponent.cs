@@ -21,7 +21,7 @@ public sealed class PublicServicePlansViewComponent(UngDungDbContext db, ILogger
                 .OrderBy(plan => plan.SoAlbumToiDaMoiThang).ThenBy(plan => plan.Id)
                 .Select(plan => new PublicServicePlan(plan.TenGoi, plan.MoTa, plan.SoAlbumToiDaMoiThang,
                     plan.SoAnhToiDaMoiAlbum, plan.SoNgayLuuToiDa, plan.ChoPhepTimKhuonMat,plan.GiaDichVu,plan.SoNgayHieuLuc,
-                    plan.DungLuongToiDaBytes,plan.SoAlbumHoatDongToiDa,plan.SoAnhQuetKhuonMatMoiThang,plan.SoLuotTimKhuonMatMoiThang))
+                    plan.DungLuongToiDaBytes,plan.SoAlbumHoatDongToiDa,plan.SoAnhQuetKhuonMatMoiThang,plan.SoLuotTimKhuonMatMoiThang,plan.Id))
                 .ToListAsync(timeout.Token);
             return View(new PublicServicePlansViewModel { Plans = plans });
         }

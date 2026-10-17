@@ -360,6 +360,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
             services.AddSingleton<FakeDrive>(); services.AddSingleton<IGoogleDriveClient>(sp => sp.GetRequiredService<FakeDrive>()); services.AddScoped<DriveOriginalService>(); services.AddScoped<DisplayPhotoService>();
             services.AddSingleton<TestFaceEngine>(); services.AddSingleton<IFaceEngine>(sp => sp.GetRequiredService<TestFaceEngine>()); services.AddScoped<FaceIndexService>(); services.Configure<FaceRecognitionOptions>(o => o.AutoScan = false);
             services.AddScoped<PhotographerAlbumService>(); services.AddScoped<ShareLinkService>(); services.AddSingleton<PrivatePhotoStorage>();
+            services.AddScoped<PlanRegistrationService>();
             services.AddScoped<EventPhotoFinder.Services.Sharing.SharedAlbumAccess>();
             services.AddSingleton<PhotoResultStore>();
             services.AddScoped<StorageQuotaService>();
@@ -581,7 +582,7 @@ public sealed partial class PhotographerTests : IAsyncLifetime
 }
 public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options,logger,encoder)
 {
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(Request.Headers.ContainsKey("X-Anonymous") ? AuthenticateResult.NoResult() : AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,"1"),new Claim(ClaimTypes.Name,"Studio A"),new Claim(ClaimTypes.Role,Request.Headers.ContainsKey("X-TestAdmin")?"QuanTriVien":"ThoAnh"),new Claim("AuthVersion","1")},"Test")),"Test")));
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(Request.Headers.ContainsKey("X-Anonymous") ? AuthenticateResult.NoResult() : AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,Request.Headers["X-TestUserId"].FirstOrDefault() ?? "1"),new Claim(ClaimTypes.Name,"Studio A"),new Claim(ClaimTypes.Role,Request.Headers.ContainsKey("X-TestAdmin")?"QuanTriVien":"ThoAnh"),new Claim("AuthVersion","1")},"Test")),"Test")));
 }
 
 

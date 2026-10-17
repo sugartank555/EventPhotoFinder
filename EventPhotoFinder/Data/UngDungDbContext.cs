@@ -17,6 +17,8 @@ public class UngDungDbContext : DbContext
     public DbSet<Studio> Studios => Set<Studio>();
     public DbSet<GoiDichVu> GoiDichVus => Set<GoiDichVu>();
     public DbSet<DangKyGoi> DangKyGois => Set<DangKyGoi>();
+    public DbSet<YeuCauDangKyGoi> YeuCauDangKyGois => Set<YeuCauDangKyGoi>();
+    public DbSet<LichSuYeuCauGoi> LichSuYeuCauGois => Set<LichSuYeuCauGoi>();
     public DbSet<Album> Albums => Set<Album>();
     public DbSet<HinhAnh> HinhAnhs => Set<HinhAnh>();
     public DbSet<KhuonMatAnh> KhuonMatAnhs => Set<KhuonMatAnh>();
@@ -27,6 +29,26 @@ public class UngDungDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<YeuCauDangKyGoi>(request =>
+        {
+            request.ToTable("YeuCauDangKyGoi");
+            request.Property(x => x.GiaDeXuat).HasPrecision(18, 0);
+            request.Property(x => x.GiaChot).HasPrecision(18, 0);
+            request.Property(x => x.PhienBan).IsConcurrencyToken();
+            request.HasOne(x => x.Studio).WithMany().HasForeignKey(x => x.StudioId).OnDelete(DeleteBehavior.Restrict);
+            request.HasOne(x => x.GoiDichVu).WithMany().HasForeignKey(x => x.GoiDichVuId).OnDelete(DeleteBehavior.Restrict);
+            request.HasOne(x => x.DangKyGoi).WithMany().HasForeignKey(x => x.DangKyGoiId).OnDelete(DeleteBehavior.Restrict);
+            request.HasIndex(x => new { x.StudioId, x.GoiDichVuId }).IsUnique().HasFilter("[TrangThai] IN (0, 1)");
+            request.HasIndex(x => new { x.TrangThai, x.NgayTao });
+            request.HasIndex(x => x.DangKyGoiId).IsUnique().HasFilter("[DangKyGoiId] IS NOT NULL");
+            request.HasIndex(x => x.MaGiaoDich).IsUnique().HasFilter("[MaGiaoDich] IS NOT NULL");
+        });
+        modelBuilder.Entity<LichSuYeuCauGoi>(history =>
+        {
+            history.ToTable("LichSuYeuCauGoi");
+            history.HasOne(x => x.YeuCauDangKyGoi).WithMany(x => x.LichSu).HasForeignKey(x => x.YeuCauDangKyGoiId).OnDelete(DeleteBehavior.Restrict);
+            history.HasOne(x => x.NguoiDung).WithMany().HasForeignKey(x => x.NguoiDungId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<GoiDichVu>().Property(x=>x.GiaDichVu).HasPrecision(18,0);
         modelBuilder.Entity<GoiDichVu>().Property(x=>x.SoNgayHieuLuc).HasDefaultValue(30);
         modelBuilder.Entity<SuDungGoiThang>().ToTable("SuDungGoiThang").HasKey(x=>new{x.StudioId,x.Thang});

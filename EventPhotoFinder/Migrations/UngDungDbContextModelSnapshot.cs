@@ -430,6 +430,37 @@ namespace EventPhotoFinder.Migrations
                     b.ToTable("KhuonMatAnh", (string)null);
                 });
 
+            modelBuilder.Entity("EventPhotoFinder.Models.LichSuYeuCauGoi", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("NguoiDungId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("YeuCauDangKyGoiId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NguoiDungId");
+
+                    b.HasIndex("YeuCauDangKyGoiId");
+
+                    b.ToTable("LichSuYeuCauGoi", (string)null);
+                });
+
             modelBuilder.Entity("EventPhotoFinder.Models.NguoiDung", b =>
                 {
                     b.Property<int>("Id")
@@ -615,6 +646,80 @@ namespace EventPhotoFinder.Migrations
                     b.ToTable("TinNhanChat", (string)null);
                 });
 
+            modelBuilder.Entity("EventPhotoFinder.Models.YeuCauDangKyGoi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CachApDung")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CauHinhGoi")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("DangKyGoiId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("GiaChot")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal?>("GiaDeXuat")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("GoiDichVuId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("HanThanhToan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MaGiaoDich")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("NgayThanhToan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PhienBan")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudioId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DangKyGoiId")
+                        .IsUnique()
+                        .HasFilter("[DangKyGoiId] IS NOT NULL");
+
+                    b.HasIndex("GoiDichVuId");
+
+                    b.HasIndex("MaGiaoDich")
+                        .IsUnique()
+                        .HasFilter("[MaGiaoDich] IS NOT NULL");
+
+                    b.HasIndex("StudioId", "GoiDichVuId")
+                        .IsUnique()
+                        .HasFilter("[TrangThai] IN (0, 1)");
+
+                    b.HasIndex("TrangThai", "NgayTao");
+
+                    b.ToTable("YeuCauDangKyGoi", (string)null);
+                });
+
             modelBuilder.Entity("EventPhotoFinder.Models.Album", b =>
                 {
                     b.HasOne("EventPhotoFinder.Models.HinhAnh", "AnhBia")
@@ -692,6 +797,25 @@ namespace EventPhotoFinder.Migrations
                     b.Navigation("HinhAnh");
                 });
 
+            modelBuilder.Entity("EventPhotoFinder.Models.LichSuYeuCauGoi", b =>
+                {
+                    b.HasOne("EventPhotoFinder.Models.NguoiDung", "NguoiDung")
+                        .WithMany()
+                        .HasForeignKey("NguoiDungId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventPhotoFinder.Models.YeuCauDangKyGoi", "YeuCauDangKyGoi")
+                        .WithMany("LichSu")
+                        .HasForeignKey("YeuCauDangKyGoiId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("NguoiDung");
+
+                    b.Navigation("YeuCauDangKyGoi");
+                });
+
             modelBuilder.Entity("EventPhotoFinder.Models.Studio", b =>
                 {
                     b.HasOne("EventPhotoFinder.Models.NguoiDung", "NguoiDung")
@@ -740,6 +864,32 @@ namespace EventPhotoFinder.Migrations
                     b.Navigation("ThoAnh");
                 });
 
+            modelBuilder.Entity("EventPhotoFinder.Models.YeuCauDangKyGoi", b =>
+                {
+                    b.HasOne("EventPhotoFinder.Models.DangKyGoi", "DangKyGoi")
+                        .WithMany()
+                        .HasForeignKey("DangKyGoiId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EventPhotoFinder.Models.GoiDichVu", "GoiDichVu")
+                        .WithMany()
+                        .HasForeignKey("GoiDichVuId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventPhotoFinder.Models.Studio", "Studio")
+                        .WithMany()
+                        .HasForeignKey("StudioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DangKyGoi");
+
+                    b.Navigation("GoiDichVu");
+
+                    b.Navigation("Studio");
+                });
+
             modelBuilder.Entity("EventPhotoFinder.Models.Album", b =>
                 {
                     b.Navigation("DanhSachAnh");
@@ -767,6 +917,11 @@ namespace EventPhotoFinder.Migrations
                     b.Navigation("DanhSachAlbum");
 
                     b.Navigation("DanhSachDangKyGoi");
+                });
+
+            modelBuilder.Entity("EventPhotoFinder.Models.YeuCauDangKyGoi", b =>
+                {
+                    b.Navigation("LichSu");
                 });
 #pragma warning restore 612, 618
         }

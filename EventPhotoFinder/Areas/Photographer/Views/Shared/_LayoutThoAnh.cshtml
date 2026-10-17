@@ -43,6 +43,10 @@
             {
                 if (item.Item1 == "GoiDichVu") { <p class="nav-section-label second-label">DỊCH VỤ & TÀI KHOẢN</p> }
                 <a asp-area="Photographer" asp-controller="@item.Item1" asp-action="@(item.Item1 == "TaiKhoan" ? "DoiMatKhau" : "Index")" class="sidebar-link @(current == item.Item1 ? "active" : "")" aria-current="@(current == item.Item1 ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#icon-@item.Item3" /></svg><span>@item.Item2</span>@if (current == item.Item1) { <span class="active-dot" aria-hidden="true"></span> }</a>
+                @if (item.Item1 == "GoiDichVu")
+                {
+                    <a asp-area="Photographer" asp-controller="GoiDichVu" asp-action="YeuCau" class="sidebar-link"><svg class="icon" aria-hidden="true"><use href="#icon-card" /></svg><span>Đăng ký của tôi</span></a>
+                }
             }
         </nav>
         <div class="sidebar-bottom">
