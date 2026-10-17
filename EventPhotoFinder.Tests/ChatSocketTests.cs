@@ -35,6 +35,7 @@ public sealed class ChatSocketTests
         {
             services.AddDbContext<UngDungDbContext>(o => o.UseSqlite(connectionString));
             services.AddScoped<ChatService>(); services.AddSignalR();
+            services.AddScoped<EventPhotoFinder.Services.Photographer.PlanRegistrationService>();
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<ChatPresence>();
             services.AddOptions<EventPhotoFinder.Options.ChatEmailOptions>();
@@ -85,7 +86,7 @@ public sealed class ChatSocketTests
         await a.Send(new { type = 1, invocationId = "send-a", target = "Send", arguments = new object[] { 1, "Xin chào", Guid.NewGuid() } });
         Assert.Equal("Xin chào", (await a.Message()).GetProperty("noiDung").GetString());
         Assert.False((await a.Completion("send-a")).TryGetProperty("error", out _));
-        await admin.Message();
+        var incoming = await admin.Message();
         await admin.Send(new { type = 1, invocationId = "reply", target = "Send", arguments = new object[] { 1, "Chào bạn", Guid.NewGuid() } });
         var reply = await a.Message();
         Assert.True(reply.GetProperty("tuQuanTriVien").GetBoolean());
@@ -100,6 +101,30 @@ public sealed class ChatSocketTests
         Assert.Contains("không có quyền", (await b.Completion("forbidden")).GetProperty("error").GetString());
         using var scope2 = server.Services.CreateScope();
         Assert.Equal(2, await scope2.ServiceProvider.GetRequiredService<UngDungDbContext>().TinNhanChats.CountAsync());
+        using var secondAdminTab = await Connect(server, 3);
+        await admin.Send(new { type = 1, invocationId = "counts", target = "AdminNotifications", arguments = Array.Empty<object>() });
+        Assert.Equal(1, (await admin.Completion("counts")).GetProperty("result").GetProperty("unreadMessages").GetInt64());
+        await admin.Send(new { type = 1, invocationId = "read", target = "ReadConversation", arguments = new object[] { 1, incoming.GetProperty("id").GetInt64() } });
+        Assert.Equal("AdminNotificationsChanged", (await admin.Next()).GetProperty("target").GetString());
+        Assert.Equal("AdminNotificationsChanged", (await secondAdminTab.Next()).GetProperty("target").GetString());
+        Assert.False((await admin.Completion("read")).TryGetProperty("error", out _));
+        await secondAdminTab.Send(new { type = 1, invocationId = "tab-counts", target = "AdminNotifications", arguments = Array.Empty<object>() });
+        Assert.Equal(0, (await secondAdminTab.Completion("tab-counts")).GetProperty("result").GetProperty("unreadMessages").GetInt64());
+        await b.Send(new { type = 1, invocationId = "private-counts", target = "AdminNotifications", arguments = Array.Empty<object>() });
+        Assert.True((await b.Completion("private-counts")).TryGetProperty("error", out _));
+        using (var orderScope = server.Services.CreateScope())
+        {
+            var db = orderScope.ServiceProvider.GetRequiredService<UngDungDbContext>();
+            var studio = new Studio { NguoiDungId = 1, TenStudio = "A" };
+            var plan = new GoiDichVu { TenGoi = "Socket order", SoNgayHieuLuc = 365 };
+            db.AddRange(studio, plan); await db.SaveChangesAsync();
+            await orderScope.ServiceProvider.GetRequiredService<EventPhotoFinder.Services.Photographer.PlanRegistrationService>()
+                .CreateAsync(ChatTests.Principal(1), studio.Id, plan.Id, CachApDungGoi.SauGoiHienTai, null, default);
+        }
+        Assert.Contains("Yêu cầu đăng ký", (await admin.Message()).GetProperty("noiDung").GetString());
+        await secondAdminTab.Message(); await a.Message();
+        await admin.Send(new { type = 1, invocationId = "order-counts", target = "AdminNotifications", arguments = Array.Empty<object>() });
+        Assert.Equal(1, (await admin.Completion("order-counts")).GetProperty("result").GetProperty("newRegistrations").GetInt32());
     }
 
     private static async Task<SocketFrames> Connect(TestServer server, int user)

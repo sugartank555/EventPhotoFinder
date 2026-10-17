@@ -14,6 +14,8 @@ public class UngDungDbContext : DbContext
 
     public DbSet<NguoiDung> NguoiDungs => Set<NguoiDung>();
     public DbSet<TinNhanChat> TinNhanChats => Set<TinNhanChat>();
+    public DbSet<TrangThaiDocChat> TrangThaiDocChats => Set<TrangThaiDocChat>();
+    public DbSet<YeuCauGoiDaXem> YeuCauGoiDaXems => Set<YeuCauGoiDaXem>();
     public DbSet<Studio> Studios => Set<Studio>();
     public DbSet<GoiDichVu> GoiDichVus => Set<GoiDichVu>();
     public DbSet<DangKyGoi> DangKyGois => Set<DangKyGoi>();
@@ -29,6 +31,18 @@ public class UngDungDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<TrangThaiDocChat>(read =>
+        {
+            read.ToTable("TrangThaiDocChat").HasKey(x => new { x.NguoiDungId, x.ThoAnhId });
+            read.HasOne<NguoiDung>().WithMany().HasForeignKey(x => x.NguoiDungId).OnDelete(DeleteBehavior.Restrict);
+            read.HasOne<NguoiDung>().WithMany().HasForeignKey(x => x.ThoAnhId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<YeuCauGoiDaXem>(read =>
+        {
+            read.ToTable("YeuCauGoiDaXem").HasKey(x => new { x.NguoiDungId, x.YeuCauDangKyGoiId });
+            read.HasOne<NguoiDung>().WithMany().HasForeignKey(x => x.NguoiDungId).OnDelete(DeleteBehavior.Restrict);
+            read.HasOne<YeuCauDangKyGoi>().WithMany().HasForeignKey(x => x.YeuCauDangKyGoiId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<YeuCauDangKyGoi>(request =>
         {
             request.ToTable("YeuCauDangKyGoi");

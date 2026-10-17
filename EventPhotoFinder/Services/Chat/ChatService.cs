@@ -13,7 +13,7 @@ public sealed record ChatMessage(long Id, int ThoAnhId, int NguoiGuiId, string T
     bool TuQuanTriVien, string NoiDung, DateTime NgayGui, Guid MaYeuCau);
 public sealed record ChatConversation(int ThoAnhId, string HoTen, string Email, string? TinCuoi, DateTime? NgayGui);
 
-public sealed class ChatService(UngDungDbContext db, ChatPresence presence, IOptions<ChatEmailOptions> emailOptions)
+public sealed partial class ChatService(UngDungDbContext db, ChatPresence presence, IOptions<ChatEmailOptions> emailOptions)
 {
     public async Task<NguoiDung> AuthenticateAsync(ClaimsPrincipal principal, CancellationToken ct)
     {

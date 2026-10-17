@@ -27,6 +27,21 @@ public sealed class ChatHub(ChatService chat, ChatPresence presence) : Hub
     public Task<List<ChatMessage>> History(int photographerId, long? beforeId) =>
         chat.HistoryAsync(Context.User!, photographerId, beforeId, Context.ConnectionAborted);
 
+    public Task<AdminNotificationCounts> AdminNotifications() =>
+        chat.AdminNotificationsAsync(Context.User!, Context.ConnectionAborted);
+
+    public async Task ReadConversation(int photographerId, long throughId)
+    {
+        await chat.ReadConversationAsync(Context.User!, photographerId, throughId, Context.ConnectionAborted);
+        await Clients.User(Context.UserIdentifier!).SendAsync("AdminNotificationsChanged", Context.ConnectionAborted);
+    }
+
+    public async Task ReadRegistration(int requestId)
+    {
+        await chat.ReadRegistrationAsync(Context.User!, requestId, Context.ConnectionAborted);
+        await Clients.User(Context.UserIdentifier!).SendAsync("AdminNotificationsChanged", Context.ConnectionAborted);
+    }
+
     public async Task<ChatMessage> Send(int photographerId, string content, Guid requestId)
     {
         var message = await chat.SendAsync(Context.User!, photographerId, content, requestId, Context.ConnectionAborted);

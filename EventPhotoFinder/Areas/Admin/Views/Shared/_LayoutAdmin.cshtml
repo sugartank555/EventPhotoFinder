@@ -45,7 +45,9 @@
         @foreach (var item in navigation)
         {
             if (item.Item1 == "GoiDichVu") { <p class="nav-section-label second-label">DỊCH VỤ & VẬN HÀNH</p> }
-            <a asp-area="Admin" asp-controller="@item.Item1" asp-action="Index" class="sidebar-link @(currentController == item.Item1 ? "active" : "")" aria-current="@(currentController == item.Item1 ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#icon-@item.Item3" /></svg><span>@item.Item2</span>@if(currentController == item.Item1){<span class="active-dot" aria-hidden="true"></span>}</a>
+            <a asp-area="Admin" asp-controller="@item.Item1" asp-action="Index" class="sidebar-link @(currentController == item.Item1 ? "active" : "")" aria-current="@(currentController == item.Item1 ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="#icon-@item.Item3" /></svg><span>@item.Item2</span>
+            @if (item.Item1 is "Chat" or "YeuCauGoi") { <span class="sidebar-notification-badge" data-sidebar-count="@(item.Item1 == "Chat" ? "messages" : "registrations")" aria-live="polite" aria-atomic="true" hidden></span> }
+            else if(currentController == item.Item1){<span class="active-dot" aria-hidden="true"></span>}</a>
         }
         </nav>
         <div class="sidebar-bottom"><div class="sidebar-tip"><span aria-hidden="true">✳</span><strong>Kết nối những khoảnh khắc.</strong><p>Mỗi album là một câu chuyện đáng được chia sẻ.</p><a asp-area="" asp-controller="Home" asp-action="Index">Xem trang giới thiệu <svg class="icon" aria-hidden="true"><use href="#icon-external" /></svg></a></div><div class="sidebar-account"><span class="avatar">QT</span><div><strong title="@accountName">@accountName</strong><small>Quản trị viên</small></div><form asp-area="" asp-controller="TaiKhoan" asp-action="DangXuat" method="post"><button class="logout-button" aria-label="Đăng xuất" title="Đăng xuất"><svg class="icon" aria-hidden="true"><use href="#icon-logout" /></svg></button></form></div></div>

@@ -199,6 +199,10 @@ public sealed partial class PhotographerTests
         response.EnsureSuccessStatusCode();
         var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         Assert.Contains("data-photographer-id=\"1\"", html);
+        Assert.Contains("data-admin-notifications", html);
+        Assert.Contains($"data-registration-id=\"{id}\"", html);
+        Assert.DoesNotContain("data-admin-chat-presence", html);
+        Assert.Contains("data-sidebar-count=\"registrations\"", html);
         Assert.Contains("Chốt giá và gửi khách", html);
         var token = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
         var cookie = string.Join("; ", response.Headers.GetValues("Set-Cookie").Select(x => x.Split(';')[0]));

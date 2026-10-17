@@ -10,7 +10,7 @@ using Xunit;
 
 namespace EventPhotoFinder.Tests;
 
-public sealed class ChatTests : IAsyncLifetime
+public sealed partial class ChatTests : IAsyncLifetime
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     private UngDungDbContext db = null!;

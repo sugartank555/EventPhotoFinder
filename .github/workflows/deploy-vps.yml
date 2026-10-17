@@ -36,6 +36,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Page lifecycle tests failed.' }
           node EventPhotoFinder.Tests/Client/chat-connection-lifecycle-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Chat connection lifecycle tests failed.' }
+          node EventPhotoFinder.Tests/Client/admin-notifications-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Admin notification tests failed.' }
+          node EventPhotoFinder.Tests/Client/chat-read-notifications-tests.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Chat read notification tests failed.' }
           node EventPhotoFinder.Tests/Client/studio-poll-lifecycle-tests.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Studio polling lifecycle tests failed.' }
           node EventPhotoFinder.Tests/Client/home-motion-tests.cjs

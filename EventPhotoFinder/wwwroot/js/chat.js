@@ -30,6 +30,29 @@
     const connection = new signalR.HubConnectionBuilder()
         .withUrl(root.dataset.hubUrl, { headers: { RequestVerificationToken: root.querySelector('[name="__RequestVerificationToken"]').value } })
         .withAutomaticReconnect([0, 2000, 5000, 10000, 30000]).build();
+    if (admin) window.CDAdminChatConnection = connection;
+    const acknowledged = new Map(), acknowledging = new Set();
+    async function acknowledgeRead() {
+        if (!admin || !ready || loading || !selected || !history.size || document.visibilityState === 'hidden' ||
+            root.closest('[hidden]') || (lifecycle && !lifecycle.isActive()) || messages.scrollHeight - messages.scrollTop - messages.clientHeight > 100) return;
+        const bounds = messages.getBoundingClientRect();
+        if (bounds.bottom <= 0 || bounds.top >= window.innerHeight || bounds.right <= 0 || bounds.left >= window.innerWidth) return;
+        const photographerId = selected, lastId = Math.max(...history.keys());
+        if ((acknowledged.get(photographerId) || 0) >= lastId || acknowledging.has(photographerId)) return;
+        acknowledging.add(photographerId);
+        try {
+            await connection.invoke('ReadConversation', photographerId, lastId);
+            acknowledged.set(photographerId, Math.max(acknowledged.get(photographerId) || 0, lastId));
+        } catch (_) { /* Keep unread until a visible retry succeeds. */ }
+        finally { acknowledging.delete(photographerId); }
+        // A later message may have arrived while the acknowledgement was in flight.
+        if (selected === photographerId && (acknowledged.get(photographerId) || 0) >= lastId &&
+            history.size && Math.max(...history.keys()) > lastId) acknowledgeRead();
+    }
+    messages.addEventListener('scroll', acknowledgeRead, { passive: true });
+    window.addEventListener('scroll', acknowledgeRead, { passive: true });
+    window.addEventListener('resize', acknowledgeRead, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') acknowledgeRead(); });
 
     function render(scroll = true, prepend = false) {
         const oldHeight = messages.scrollHeight;
@@ -88,7 +111,7 @@
             older.hidden = rows.length < 50; render(!before, Boolean(before));
             error.hidden = true;
         } catch (ex) { if (generation === version) fail(ex); }
-        finally { if (generation === version) { loading = false; older.disabled = false; controls(); } }
+        finally { if (generation === version) { loading = false; older.disabled = false; controls(); if (!before) acknowledgeRead(); } }
     }
 
     connection.on('MessageReceived', m => {
@@ -96,11 +119,13 @@
         if (m.thoAnhId === selected) {
             const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 100;
             history.set(m.id, m); render(nearBottom);
+            if (nearBottom) acknowledgeRead();
         } else { unseen.add(m.thoAnhId); }
         if (admin) list().catch(fail);
     });
     async function connected() {
         ready = true; status.textContent = 'Đã kết nối'; controls();
+        if (admin) document.dispatchEvent(new CustomEvent('admin-chat-ready', { detail: connection }));
         await Promise.all([list(), load()]);
     }
     content.addEventListener('input', controls);

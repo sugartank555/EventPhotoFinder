@@ -32,6 +32,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 13px 14px; margin-block: 4px; border-radius: 8px; color: #6a756e; font-size: 13px; transition: background .15s; }
 .sidebar-link:hover { background: #f4f6ef; }.sidebar-link.active { background: var(--admin-lime); color: #304528; font-weight: 650; }
 .active-dot { width: 6px; height: 6px; border-radius: 50%; background: #597742; margin-left: auto; }
+.sidebar-notification-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 23px; height: 23px; margin-left: auto; padding: 0 6px; border-radius: 999px; background: #b63832; color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.sidebar-notification-badge[hidden] { display: none; }
 .sidebar-bottom { margin-top: auto; padding: 30px 19px 16px; }
 .sidebar-tip { background: #f5f7f0; border: 1px solid #e8eddd; padding: 16px; border-radius: 10px; }
 .sidebar-tip>span { display: block; font-size: 30px; color: #7d935b; line-height: 1; margin-bottom: 13px; }.sidebar-tip strong { font-size: 11px; }.sidebar-tip p { font-size: 10px; line-height: 1.8; color: var(--admin-muted); margin: 8px 0 14px; }.sidebar-tip a { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; }.sidebar-tip .icon { width: 14px; height: 14px; }

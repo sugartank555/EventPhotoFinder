@@ -7,7 +7,7 @@
     var terms = PlanRegistrationService.Terms(Model);
     var expired = PlanRegistrationService.Expired(Model);
     ViewData["Title"] = $"Đăng ký #DK{Model.Id:D6}";
-    if (admin) { ViewData["ChatPhotographerId"] = Model.Studio.NguoiDungId; }
+    if (admin) { ViewData["ChatPhotographerId"] = Model.Studio.NguoiDungId; ViewData["NotificationRegistrationId"] = Model.Id; }
 }
 <div class="page-heading"><div><span class="eyebrow">YÊU CẦU ĐĂNG KÝ</span><h1>#DK@(Model.Id.ToString("D6")) · @terms.TenGoi</h1><p>@PlanRegistrationService.Status(expired ? TrangThaiYeuCauGoi.HetHan : Model.TrangThai) @(admin ? $"· {Model.Studio.TenStudio}" : "")</p></div>
 <a asp-area="@(admin ? "Admin" : "Photographer")" asp-controller="@(admin ? "YeuCauGoi" : "GoiDichVu")" asp-action="@(admin ? "Index" : "YeuCau")">← Danh sách yêu cầu</a></div>
