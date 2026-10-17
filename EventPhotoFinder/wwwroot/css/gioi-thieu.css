@@ -442,9 +442,52 @@
     .cd-home .cd-plans-empty h3 { font-size: 29px; }
 }
 .cd-home .cd-privacy{padding-top:140px;padding-bottom:90px}.cd-home .cd-privacy h1{font-size:clamp(36px,5vw,64px);line-height:1.1;margin:20px 0}.cd-home .cd-privacy .cd-copy{max-width:780px;margin:36px 0}.cd-home .cd-privacy h2{font-size:28px;margin:32px 0 12px}.cd-home .cd-privacy .cd-lead{max-width:780px}@media(max-width:767px){.cd-home .cd-privacy{padding-top:100px;padding-bottom:50px}}
-.cd-home .cd-plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}.cd-home .cd-plan-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--color-border);padding:30px;background:#fffdf9}.cd-home .cd-plan-card h3{font-size:34px;margin:14px 0}.cd-home .cd-plan-card-heading p{font-size:14px;line-height:1.8;color:#625e59}.cd-home .cd-plan-card-price{font-size:30px;margin:24px 0;font-weight:500;letter-spacing:-.03em}.cd-home .cd-plan-card-price span{display:block;font-size:13px;font-weight:400;letter-spacing:0;margin-top:8px;color:#625e59}.cd-home .cd-plan-specs{margin:0 0 28px}.cd-home .cd-plan-specs>div{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid var(--color-border);font-size:13px;line-height:1.6}.cd-home .cd-plan-specs dt{color:#625e59;font-weight:400}.cd-home .cd-plan-specs dd{text-align:right;margin:0;font-weight:500}.cd-home .cd-plan-card>.cd-button{margin-top:auto;justify-content:space-between}.cd-home .cd-plan-usage-note{font-size:12px;line-height:1.8;color:#625e59;max-width:850px;margin:24px 0}@media(max-width:600px){.cd-home .cd-plan-card{padding:24px}.cd-home .cd-plan-card-price{font-size:27px}}
-.cd-home .cd-plan-card{overflow-wrap:anywhere}
-.cd-home .cd-plan-contact { margin-top: auto; }
+.cd-home .cd-plan-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    align-items: stretch;
+}
+.cd-home .cd-plan-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 30px;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: #fffdf9;
+    overflow-wrap: anywhere;
+}
+.cd-home .cd-plan-card-heading { min-height: 100px; }
+.cd-home .cd-plan-card-heading .cd-kicker { color: #72776c; font-size: 10px; }
+.cd-home .cd-plan-card h3 { margin: 12px 0; font-size: clamp(24px, 2vw, 32px); line-height: 1.2; letter-spacing: -.035em; }
+.cd-home .cd-plan-card-heading p { font-size: 13px; line-height: 1.7; color: #625e59; }
+.cd-home .cd-plan-card-price { margin: 22px 0 26px; font-size: clamp(28px, 2.5vw, 38px); font-weight: 500; line-height: 1.2; letter-spacing: -.035em; }
+.cd-home .cd-plan-card-price span { display: block; margin-top: 9px; font-size: 12px; line-height: 1.6; font-weight: 400; letter-spacing: 0; color: #625e59; }
+.cd-home .cd-plan-specs { margin: 0 0 26px; }
+.cd-home .cd-plan-specs > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); align-items: start; gap: 14px; min-height: 50px; padding: 14px 0; border-top: 1px solid var(--color-border); font-size: 13px; line-height: 1.6; }
+.cd-home .cd-plan-specs dt { color: #625e59; font-weight: 400; }
+.cd-home .cd-plan-specs dd { margin: 0; text-align: right; font-weight: 500; }
+.cd-home .cd-plan-actions { display: grid; gap: 10px; margin-top: auto; }
+.cd-home .cd-plan-actions .cd-button { width: 100%; min-height: 48px; padding: 13px 18px; justify-content: space-between; gap: 12px; white-space: normal; font-size: 14px; font-weight: 500; }
+.cd-home .cd-plan-register { background: #164a39; border-color: #164a39; color: #fffdf9; }
+.cd-home .cd-plan-register:hover { background: #10392b; border-color: #10392b; }
+.cd-home .cd-plan-contact { min-width: 0; margin: 0; }
+.cd-home .cd-plan-contact > .cd-plan-consult { background: transparent; color: #625e59; border-color: #d9d6cd; font-size: 13px; font-weight: 400; }
+.cd-home .cd-plan-contact > .cd-plan-consult:hover,
+.cd-home .cd-plan-contact[open] > .cd-plan-consult { background: #f0eee7; color: #164a39; border-color: #9cae9e; }
+.cd-home .cd-plan-usage-note { max-width: 850px; margin: 24px 0; font-size: 12px; line-height: 1.8; color: #625e59; }
+@media (max-width: 1199px) {
+    .cd-home .cd-plan-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .cd-home .cd-plan-card { padding: 26px; }
+}
+@media (max-width: 699px) {
+    .cd-home .cd-plan-cards { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .cd-home .cd-plan-card { padding: 24px; border-radius: 14px; }
+    .cd-home .cd-plan-card-heading { min-height: 0; }
+    .cd-home .cd-plan-card h3 { font-size: clamp(22px, 6vw, 28px); }
+    .cd-home .cd-plan-card-price { font-size: 32px; }
+}
 .cd-home [data-contact-disclosure] > summary { cursor: pointer; list-style: none; }
 .cd-home [data-contact-disclosure] > summary::-webkit-details-marker { display: none; }
 .cd-home .cd-plan-contact > summary { display: flex; justify-content: space-between; white-space: normal; }
