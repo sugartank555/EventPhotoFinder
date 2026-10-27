@@ -76,4 +76,23 @@ and pool startup; check https://cdshot.id.vn after each deployment.
 Backups and upload folders are retained; monitor disk space and remove old
 ones after confirming you no longer need them.
 
+The deployment script checks free space before extraction and again before
+stopping IIS. It reserves the ZIP's uncompressed size, a full copy of the current
+site for rollback, and 512 MiB of headroom. Insufficient space fails with the
+required/available byte counts while leaving the current site running.
+Extraction uses .NET ZipFile to preserve the original error, and the script
+cleans only its own `incoming/stage-<id>` directory in a finally block, including
+after failed extraction or package validation. Backups, uploaded ZIPs and server
+data are retained. Cleanup errors are warnings and do not hide a deployment error.
+
+On 27 October 2026, the VPS had about 43 MiB free and deployments failed during
+extraction. Removing 17 staging directories older than 24 hours freed
+4,625,287,054 bytes; application data and backups were preserved. The deployment
+fixtures now cover seven cases, including insufficient space at both checkpoints,
+partial extraction failure and an incomplete package, in Windows PowerShell 5.1.
+The previously failed package `40479891630-1/update.zip` was then deployed
+successfully using the corrected script. Rollback backup:
+`C:\EventPhotoFinder\backups\site-34a16c2e83544d9b870c413197c87bcf`.
+After deployment and stage cleanup, drive C had 4,372,008,960 bytes free.
+
 To stop automatic deployment, set VPS_DEPLOY_ENABLED to `false`.

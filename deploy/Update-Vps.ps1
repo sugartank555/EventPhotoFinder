@@ -15,17 +15,33 @@ foreach ($model in @('yunet.onnx','sface.onnx')) {
 $stamp = [Guid]::NewGuid().ToString('N')
 $stage = "C:\EventPhotoFinder\incoming\stage-$stamp"
 $backup = "C:\EventPhotoFinder\backups\site-$stamp"
+
+function Assert-DeploymentDiskSpace([long]$RequiredBytes) {
+    $drive = Get-PSDrive -Name (Get-Item -LiteralPath $site).PSDrive.Name
+    if ([long]$drive.Free -lt $RequiredBytes) {
+        throw ('Insufficient disk space on {0}: need {1:N0} bytes, available {2:N0} bytes. Existing website has not been stopped or replaced.' -f $drive.Name, $RequiredBytes, $drive.Free)
+    }
+}
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $PackagePath).Path)
 try {
     $stageRoot = [IO.Path]::GetFullPath($stage).TrimEnd('\') + '\'
+    $expandedBytes = 0L
     foreach ($entry in $zip.Entries) {
         $destination = [IO.Path]::GetFullPath((Join-Path $stage $entry.FullName))
         if (!$destination.StartsWith($stageRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'ZIP contains an invalid file path.' }
         if ($entry.FullName -match '(?i)(^|[\\/])(App_Data|production\.json|app_offline\.htm)([\\/]|$)') { throw 'ZIP must not replace server data, models or production settings.' }
+        $expandedBytes += $entry.Length
     }
 } finally { $zip.Dispose() }
-Expand-Archive -LiteralPath $PackagePath -DestinationPath $stage
+$backupBytes = [long](Get-ChildItem -LiteralPath $site -Recurse -File -Force | Measure-Object Length -Sum).Sum
+$reserveBytes = 512MB
+Assert-DeploymentDiskSpace ($expandedBytes + $backupBytes + $reserveBytes)
+
+try {
+# ExtractToDirectory stops at the original error instead of Expand-Archive cleanup noise.
+[IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $PackagePath).Path, $stage)
 foreach ($file in @('EventPhotoFinder.dll','web.config','wwwroot')) {
     if (!(Test-Path -LiteralPath (Join-Path $stage $file))) { throw "Incomplete update: $file" }
 }
@@ -33,6 +49,7 @@ $iisSite = Get-Website | Where-Object { [Environment]::ExpandEnvironmentVariable
 if (@($iisSite).Count -ne 1 -or $iisSite.ApplicationPool -ne $pool) { throw 'IIS physical path or application pool does not match this deployment.' }
 New-Item -ItemType Directory -Force -Path 'C:\EventPhotoFinder\backups' | Out-Null
 $backupReady = $false
+Assert-DeploymentDiskSpace ($backupBytes + $reserveBytes)
 try {
     # Stop-WebAppPool returns before its worker has necessarily exited. IIS normally
     # grants a worker 90 seconds to drain requests; the old 60-second wait was shorter.
@@ -82,4 +99,22 @@ try {
     }
     if ((Get-WebAppPoolState -Name $pool).Value -eq 'Stopped') { Start-WebAppPool -Name $pool }
     throw $failure
+}
+} finally {
+    # This invocation owns exactly one temporary stage; never prune backups or server data.
+    $incomingRoot = [IO.Path]::GetFullPath('C:\EventPhotoFinder\incoming').TrimEnd('\')
+    $cleanupPath = [IO.Path]::GetFullPath($stage)
+    if ([IO.Path]::GetDirectoryName($cleanupPath) -ine $incomingRoot -or
+        [IO.Path]::GetFileName($cleanupPath) -notmatch '^stage-[a-f0-9]{32}$') {
+        Write-Warning 'Refusing to clean an unexpected staging path.'
+    } elseif (Test-Path -LiteralPath $cleanupPath) {
+        try {
+            $stageItem = Get-Item -LiteralPath $cleanupPath
+            if (($stageItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
+                @(Get-ChildItem -LiteralPath $cleanupPath -Recurse -Force | Where-Object {
+                    ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0
+                }).Count -gt 0) { throw 'Staging cleanup refuses reparse points.' }
+            Remove-Item -LiteralPath $cleanupPath -Recurse -Force
+        } catch { Write-Warning "Could not clean temporary stage: $($_.Exception.Message)" }
+    }
 }
