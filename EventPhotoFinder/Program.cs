@@ -147,6 +147,20 @@ if (!app.Environment.IsDevelopment())
 // 7. MIDDLEWARE
 // ========================================
 if(trustedProxy.Enabled)app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.Use(async (context, next) =>
+    {
+        var site = context.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<PhotographerOptions>>().Value;
+        var location = EventPhotoFinder.Services.PublicWebsite.RedirectLocation(context.Request, site);
+        if (location != null)
+        {
+            context.Response.Redirect(location, permanent: true);
+            return;
+        }
+        await next();
+    });
+}
 app.UseHttpsRedirection();
 app.Use(async(context,next)=>{
     EventPhotoFinder.Services.ResponseSecurity.Apply(context);

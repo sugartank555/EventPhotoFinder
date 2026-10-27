@@ -72,7 +72,7 @@ shutdown limits, and timeout recovery are checked without accessing IIS.
 
 This workflow does not migrate the database or provision IIS, TLS certificates,
 configuration, or models. A successful deployment confirms file replacement
-and pool startup; check https://dope.id.vn after each deployment.
+and pool startup; check https://cdshot.id.vn after each deployment.
 Backups and upload folders are retained; monitor disk space and remove old
 ones after confirming you no longer need them.
 

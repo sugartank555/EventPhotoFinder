@@ -17,16 +17,16 @@ public sealed partial class PhotographerTests
     public async Task SeoUsesConfiguredDomainAndOnlyPublicPages()
     {
         _client.DefaultRequestHeaders.Add("X-Anonymous","true");
-        _server.Services.GetRequiredService<IOptions<PhotographerOptions>>().Value.PublicBaseUrl="https://dope.id.vn";
+        _server.Services.GetRequiredService<IOptions<PhotographerOptions>>().Value.PublicBaseUrl="https://cdshot.id.vn";
         _client.DefaultRequestHeaders.Host="untrusted.example";
         var xml=XDocument.Parse(await _client.GetStringAsync("/sitemap.xml"));
         XNamespace ns="http://www.sitemaps.org/schemas/sitemap/0.9";
-        Assert.Equal(new[]{"https://dope.id.vn/","https://dope.id.vn/Home/Privacy","https://dope.id.vn/Home/Support"},xml.Descendants(ns+"loc").Select(x=>x.Value));
+        Assert.Equal(new[]{"https://cdshot.id.vn/","https://cdshot.id.vn/Home/Privacy","https://cdshot.id.vn/Home/Support"},xml.Descendants(ns+"loc").Select(x=>x.Value));
         var html=await _client.GetStringAsync("/Home/Privacy?campaign=test");
-        Assert.Contains("rel=\"canonical\" href=\"https://dope.id.vn/Home/Privacy\"",html);
+        Assert.Contains("rel=\"canonical\" href=\"https://cdshot.id.vn/Home/Privacy\"",html);
         Assert.DoesNotContain("untrusted.example",html);
         var robots=await _client.GetStringAsync("/robots.txt");
-        Assert.Contains("Disallow: /a/",robots);Assert.Contains("Sitemap: https://dope.id.vn/sitemap.xml",robots);
+        Assert.Contains("Disallow: /a/",robots);Assert.Contains("Sitemap: https://cdshot.id.vn/sitemap.xml",robots);
         Assert.Contains("Hỗ trợ tìm ảnh",WebUtility.HtmlDecode(await _client.GetStringAsync("/Home/Support")));
     }
 

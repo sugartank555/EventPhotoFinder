@@ -2,7 +2,7 @@
 
 ## Nội dung mới
 
-- Hero có hai lối vào: **Tìm ảnh của tôi** và **Tôi là nhiếp ảnh gia**.
+- Hero ưu tiên studio/thợ ảnh với **Xem gói cho studio**, đồng thời giữ lối vào **Tìm ảnh của tôi** cho khách tham dự. Nội dung SEO và bước triển khai được ghi tại [SEO_STUDIO.md](SEO_STUDIO.md).
 - Section `#nguoi-tham-du` giải thích khách không cần tài khoản, cách nhận liên kết/QR, tìm bằng ảnh khuôn mặt và tải ảnh khi được cho phép. CTA mở đúng ô album hiện có, không tạo thêm luồng nhận diện.
 - Section `#goi-dich-vu` hiển thị các gói `GoiDichVu.DangHoatDong == true` từ database: tên, mô tả, album/tháng, ảnh/album, số ngày lưu tối đa và tính năng tìm khuôn mặt.
 - Model gói hiện chưa có giá bán. Theo yêu cầu hiển thị gói dịch vụ, giá ghi **Liên hệ báo giá**; không tự tạo mức tiền, tên gói hoặc hạn mức. Việc cấp/gia hạn gói vẫn do quản trị viên thực hiện; không thêm thanh toán trực tuyến.

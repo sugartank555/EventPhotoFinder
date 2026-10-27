@@ -2,7 +2,7 @@
 
 ## Cấu hình công khai
 
-Tên miền đã xác nhận: `https://dope.id.vn`. Canonical, Open Graph và sitemap chỉ dùng `Photographer:PublicBaseUrl`, không lấy Host của request. Sitemap chỉ liệt kê trang chủ, quyền riêng tư và hỗ trợ.
+Tên miền đã xác nhận: `https://cdshot.id.vn`. Canonical, Open Graph và sitemap chỉ dùng `Photographer:PublicBaseUrl`, không lấy Host của request. Sitemap chỉ liệt kê trang chủ, quyền riêng tư và hỗ trợ.
 
 Điền `Website:OperatorName`, `SupportEmail`, `PrivacyEmail`, `SupportUrl`, `BackupNotice` trong cấu hình production ngoài thư mục publish. Các trường trống không được hiển thị; không có thông tin liên hệ hoặc cam kết backup tự tạo. URL hỗ trợ phải HTTPS, email không được chứa ký tự điều khiển. Nội dung này mô tả triển khai, không xác nhận tuân thủ pháp lý.
 

@@ -9,8 +9,23 @@
 <meta property="og:title" content="@ViewData["Title"] · CDShot">
 <meta property="og:description" content="@description">
 <meta property="og:type" content="website"><meta property="og:locale" content="vi_VN">
+<meta property="og:site_name" content="CDShot">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="@ViewData["Title"] · CDShot">
+<meta name="twitter:description" content="@description">
 @if(canonical!=null){
     <link rel="canonical" href="@canonical"><meta property="og:url" content="@canonical">
     <meta property="og:image" content="@EventPhotoFinder.Services.PublicWebsite.Url(Site.Value.PublicBaseUrl,"/images/cdshot-logo.png")">
+}
+@if (action == "Index" && canonical != null)
+{
+    <script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new System.Collections.Generic.Dictionary<string, object>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "WebSite",
+        ["name"] = "CDShot",
+        ["url"] = canonical,
+        ["inLanguage"] = "vi",
+        ["description"] = description
+    }))</script>
 }

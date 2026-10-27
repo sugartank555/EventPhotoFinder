@@ -2,13 +2,14 @@
   "ConnectionStrings": {
     "DefaultConnection": "Server=.\\SQLEXPRESS;Database=EventPhotoFinderDb;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;"
   },
-  "AllowedHosts": "dope.id.vn",
+  "AllowedHosts": "cdshot.id.vn;www.cdshot.id.vn;dope.id.vn;www.dope.id.vn",
   "Website": { "OperatorName": "", "SupportEmail": "", "PrivacyEmail": "", "SupportUrl": "", "BackupNotice": "" },
   "TrustedProxy": { "Enabled": false, "KnownProxies": [] },
   "Https": { "Port": 443 },
   "Photographer": {
     "DataRoot": "C:\\EventPhotoFinder\\data",
-    "PublicBaseUrl": "https://dope.id.vn",
+    "PublicBaseUrl": "https://cdshot.id.vn",
+    "RedirectFromHosts": [],
     "VisitorEnabled": true
   },
   "DataProtection": { "KeyDirectory": "C:\\EventPhotoFinder\\data\\keys" },
@@ -20,7 +21,7 @@
     "Password": "PASTE_GMAIL_APP_PASSWORD",
     "From": "YOUR_SENDER@gmail.com",
     "To": "YOUR_ADMIN@gmail.com",
-    "PublicBaseUrl": "https://dope.id.vn",
+    "PublicBaseUrl": "https://cdshot.id.vn",
     "CooldownMinutes": 5
   },
   "GoogleDrive": { "ApiKey": "PASTE_GOOGLE_DRIVE_API_KEY", "MaxFileMegabytes": 200, "MaxPixels": 40000000 },
