@@ -1,5 +1,16 @@
 # Chuyển dope.id.vn sang cdshot.id.vn trên VPS hiện tại
 
+## Trạng thái đã xác nhận ngày 27/10/2026
+
+- Đã lưu A @ với origin `103.77.209.38` trên iNET, giữ bảo vệ OneShield và các bản ghi email.
+- Đã thêm TXT Google do chủ website cung cấp và kiểm tra thấy mã xuất hiện công khai qua resolver 8.8.8.8.
+- Đã triển khai bản tên miền/SEO lên VPS; bản sao lưu ứng dụng: `C:\EventPhotoFinder\backups\site-cab4233387d64c8eb8c4a230e90e5230`.
+- Đã cập nhật cấu hình production, thêm HTTP bindings và bật RedirectFromHosts sau khi kiểm tra tên miền mới hoạt động. Cấu hình trước chuyển miền và trước bật redirect được sao lưu riêng trong thư mục config.
+- HTTPS trang chủ và `/Home/Support` của cdshot.id.vn trả 200; tiêu đề CDShot và canonical đúng tên miền mới; sitemap chứa ba URL công khai trên cdshot.id.vn.
+- `https://dope.id.vn/Home/Support?migration-check=20261027` trả 301 tới đúng đường dẫn/query tương ứng trên cdshot.id.vn.
+- 9 kiểm tra chuyển miền/SEO đạt; các kiểm tra JavaScript trang chủ và hiệu ứng đạt.
+- Còn thực hiện trong tài khoản Google của chủ website: bấm Xác minh và gửi sitemap Search Console. Chưa xác nhận DNS/chứng chỉ cho biến thể www.
+
 Tên miền chính mới: `https://cdshot.id.vn`. VPS giữ nguyên: `103.77.209.38` (người dùng đã xác nhận). Không cần tạo lại database, tài khoản, album hoặc storage.
 
 Kiểm tra ngày 27/10/2026: DNS công khai trả `103.56.163.10`, `103.216.118.10`, `103.166.183.10`, là các IP proxy OneShield. NS là `catba.vclouddns.com` và `haiphong.vclouddns.com`; TXT chưa có mã xác minh Google. Trong iNET, A @ trước đó có origin `202.92.6.37`. Đã lưu đổi origin sang `103.77.209.38` và kiểm tra lại danh sách bản ghi; bảo vệ OneShield vẫn bật, các bản ghi email giữ nguyên. Khi proxy bật, DNS công khai có thể tiếp tục trả IP proxy thay vì IP VPS.

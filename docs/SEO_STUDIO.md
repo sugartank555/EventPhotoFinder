@@ -27,7 +27,7 @@ Làm theo [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) để trỏ DNS, thêm IIS/
 4. Gửi `https://cdshot.id.vn/sitemap.xml` trong mục Sitemaps. Dùng URL Inspection cho trang chủ, kiểm tra bản trực tiếp và yêu cầu lập chỉ mục nếu hợp lệ. Gửi sitemap không bảo đảm được lập chỉ mục hoặc thứ hạng.
 5. Kiểm tra album chia sẻ và trang tài khoản tiếp tục được bảo vệ theo cấu hình hiện có. Chỉ đưa nội dung giới thiệu công khai vào kế hoạch SEO; không đưa ảnh khách hoặc liên kết album riêng vào bài viết và sitemap.
 
-Chưa thực hiện trong đợt này: triển khai production, xác minh tài khoản Search Console, thay DNS, gắn nền tảng phân tích hoặc đo tốc độ website thật.
+Ngày 27/10/2026: đã triển khai production, đổi origin DNS về VPS, thêm TXT Google và xác nhận công khai, kiểm tra HTTPS/canonical/sitemap mới, bật và kiểm tra chuyển hướng 301 từ miền cũ. Còn bước bấm Xác minh và gửi sitemap trong tài khoản Search Console của chủ website; chưa gắn nền tảng phân tích hoặc đo Core Web Vitals. Chi tiết tại DOMAIN_MIGRATION.md.
 
 ## Nội dung nên bổ sung sau khi có ảnh minh họa và quy trình đã xác nhận
 
@@ -57,4 +57,4 @@ Khi có công cụ phân tích phù hợp, cấu hình các sự kiện xem gói
 - `home-tests.cjs` và `home-motion-tests.cjs` chạy thành công.
 - `git diff --check` không báo lỗi khoảng trắng.
 - Ngày 27/10/2026: 9 kiểm tra chuyển miền, sitemap/canonical/robots và render trang chủ đều đạt khi chạy ngoài sandbox. VSTest trong sandbox không kết nối được testhost nên lượt chạy trong sandbox đã dừng.
-- Chưa kiểm tra trực quan bố cục hoặc hiệu năng trên website production.
+- Đã kiểm tra phản hồi HTTP, title, canonical, sitemap và chuyển hướng trên production; chưa kiểm tra trực quan bố cục hoặc đo hiệu năng.
