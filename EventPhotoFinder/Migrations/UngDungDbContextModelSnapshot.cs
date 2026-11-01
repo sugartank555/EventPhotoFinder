@@ -694,12 +694,18 @@ namespace EventPhotoFinder.Migrations
                     b.Property<int>("GoiDichVuId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("GoiThayTheId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("HanThanhToan")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("MaGiaoDich")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("NgayKhachXacNhan")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("NgayTao")
                         .HasColumnType("datetime2");

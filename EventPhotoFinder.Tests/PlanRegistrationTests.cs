@@ -129,7 +129,9 @@ public sealed partial class PhotographerTests
         var plan = await PlanOfferAsync();
         var id = await RegistrationAsync(s => s.CreateAsync(PlanActor(1), _studioA, plan, CachApDungGoi.ThayNgay, null, default));
         await RegistrationAsync(s => s.QuoteAsync(PlanActor(3, true), id, 0, 100, "pay", default));
-        await RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), id, 1, "bank-100", true, default));
+        await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), id, 1, "bank-100", true, default)));
+        await RegistrationAsync(s => s.AcceptUpgradeAsync(PlanActor(1), id, 1, true, default));
+        await RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), id, 2, "bank-100", true, default));
         var first = await PlanRequestAsync(id);
         using (var scope = _server.Services.CreateScope())
         {
@@ -225,6 +227,62 @@ public sealed partial class PhotographerTests
     }
 
     [Fact]
+    public async Task UpgradeShowsQuoteAndNewTermAndRequiresOwnerConsentThroughProtectedForm()
+    {
+        var plan = await PlanOfferAsync();
+        var page = WebUtility.HtmlDecode(await _client.GetStringAsync($"/Photographer/GoiDichVu/DangKy?goiDichVuId={plan}"));
+        var immediateOption = Regex.Match(page, "<option[^>]*value=\"1\"[^>]*>").Value;
+        Assert.Contains("selected=\"selected\"", immediateOption);
+        Assert.Contains("Gói hiện tại:", page);
+        Assert.Contains("hạn mới dự kiến", page);
+        var id = await RegistrationAsync(s => s.CreateAsync(PlanActor(1), _studioA, plan, CachApDungGoi.ThayNgay, null, default));
+        await RegistrationAsync(s => s.QuoteAsync(PlanActor(3, true), id, 0, 123456, "Phí nâng cấp đã thống nhất", default));
+        var detail = WebUtility.HtmlDecode(await _client.GetStringAsync($"/Photographer/GoiDichVu/ChiTietYeuCau/{id}"));
+        Assert.Contains("Phí nâng cấp cần thanh toán", detail);
+        Assert.Contains(PlanDisplay.Price(123456), detail);
+        Assert.Contains("365 ngày từ lúc kích hoạt", detail.Replace("<strong>", "").Replace("</strong>", ""));
+        Assert.Contains("Xác nhận phí và thời hạn nâng cấp", detail);
+        await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.AcceptUpgradeAsync(PlanActor(2), id, 1, true, default)));
+        await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.AcceptUpgradeAsync(PlanActor(1), id, 1, false, default)));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync("/Photographer/GoiDichVu/XacNhanNangCap", new FormUrlEncodedContent(new Dictionary<string,string> { ["id"] = id.ToString(), ["phienBan"] = "1", ["dongY"] = "true" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync("/Photographer/GoiDichVu/XacNhanNangCap", new() { ["id"] = id.ToString(), ["phienBan"] = "1", ["dongY"] = "true" })).StatusCode);
+        var request = await PlanRequestAsync(id);
+        Assert.NotNull(request.NgayKhachXacNhan);
+        Assert.Null(request.DangKyGoiId);
+        await RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), id, 2, "UPGRADE-HTTP", true, default));
+        await RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), id, 2, "UPGRADE-HTTP", true, default));
+        request = await PlanRequestAsync(id);
+        Assert.Equal(365, (request.DangKyGoi!.NgayHetHan - request.DangKyGoi.NgayBatDau).TotalDays);
+        using var scope = _server.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<UngDungDbContext>();
+        Assert.Single(await db.DangKyGois.Where(x => x.StudioId == _studioA && x.TrangThai == TrangThaiDangKyGoi.HoatDong).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpgradeRejectsChangedSubscriptionBeforeOrAfterCustomerConsent(bool acceptBeforeChange)
+    {
+        var plan = await PlanOfferAsync();
+        var id = await RegistrationAsync(s => s.CreateAsync(PlanActor(1), _studioA, plan, CachApDungGoi.ThayNgay, null, default));
+        await RegistrationAsync(s => s.QuoteAsync(PlanActor(3, true), id, 0, 0, "Miễn phí nâng cấp", default));
+        if (acceptBeforeChange) await RegistrationAsync(s => s.AcceptUpgradeAsync(PlanActor(1), id, 1, true, default));
+        using (var scope = _server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<UngDungDbContext>();
+            var current = await db.DangKyGois.SingleAsync(x => x.StudioId == _studioA);
+            current.TrangThai = TrangThaiDangKyGoi.DaHuy;
+            db.DangKyGois.Add(new DangKyGoi { StudioId = _studioA, GoiDichVuId = plan, NgayBatDau = DateTime.UtcNow.AddMinutes(-1), NgayHetHan = DateTime.UtcNow.AddDays(20) });
+            await db.SaveChangesAsync();
+        }
+        if (acceptBeforeChange)
+            await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), id, 2, null, true, default)));
+        else
+            await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.AcceptUpgradeAsync(PlanActor(1), id, 1, true, default)));
+        Assert.Null((await PlanRequestAsync(id)).DangKyGoiId);
+    }
+
+    [Fact]
     public async Task ImmediateRegistrationCannotCancelPreviouslyPurchasedFutureSubscription()
     {
         var plan = await PlanOfferAsync();
@@ -232,9 +290,8 @@ public sealed partial class PhotographerTests
         await RegistrationAsync(s => s.QuoteAsync(PlanActor(3, true), renewal, 0, 100, "pay", default));
         await RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), renewal, 1, "BANK-FUTURE", true, default));
         var change = await RegistrationAsync(s => s.CreateAsync(PlanActor(1), _studioA, plan, CachApDungGoi.ThayNgay, null, default));
-        await RegistrationAsync(s => s.QuoteAsync(PlanActor(3, true), change, 0, 100, "pay", default));
-        await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.ActivateAsync(PlanActor(3, true), change, 1, "BANK-CHANGE", true, default)));
-        Assert.Equal(TrangThaiYeuCauGoi.ChoThanhToan, (await PlanRequestAsync(change)).TrangThai);
+        await Assert.ThrowsAsync<PhotographerException>(() => RegistrationAsync(s => s.QuoteAsync(PlanActor(3, true), change, 0, 100, "pay", default)));
+        Assert.Equal(TrangThaiYeuCauGoi.ChoTuVan, (await PlanRequestAsync(change)).TrangThai);
         Assert.Null((await PlanRequestAsync(change)).DangKyGoiId);
         using var scope = _server.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<UngDungDbContext>();

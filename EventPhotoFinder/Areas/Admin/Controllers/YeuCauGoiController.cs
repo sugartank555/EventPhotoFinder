@@ -29,6 +29,8 @@ public sealed class YeuCauGoiController(UngDungDbContext db, PlanRegistrationSer
         var request = await db.YeuCauDangKyGois.AsNoTracking().Include(x => x.Studio).Include(x => x.DangKyGoi)
             .Include(x => x.LichSu).ThenInclude(x => x.NguoiDung).SingleOrDefaultAsync(x => x.Id == id, ct);
         ViewData["AdminRequest"] = true;
+        if (request != null)
+            ViewData["PlanPreview"] = await registrations.PreviewAsync(request.StudioId, PlanRegistrationService.Terms(request), request.CachApDung, ct);
         return request == null ? NotFound() : View("~/Views/Shared/PlanRequestDetail.cshtml", request);
     }
 

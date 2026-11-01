@@ -6,6 +6,8 @@
     Layout = admin ? "~/Areas/Admin/Views/Shared/_LayoutAdmin.cshtml" : "~/Areas/Photographer/Views/Shared/_LayoutThoAnh.cshtml";
     var terms = PlanRegistrationService.Terms(Model);
     var expired = PlanRegistrationService.Expired(Model);
+    var upgrade = Model.CachApDung == CachApDungGoi.ThayNgay;
+    var preview = ViewData["PlanPreview"] as EventPhotoFinder.ViewModels.PlanChangePreview;
     ViewData["Title"] = $"Đăng ký #DK{Model.Id:D6}";
     if (admin) { ViewData["ChatPhotographerId"] = Model.Studio.NguoiDungId; ViewData["NotificationRegistrationId"] = Model.Id; }
 }
@@ -14,23 +16,43 @@
 @if(TempData["LoiYeuCau"] is string error){<div class="alert alert-danger" role="alert">@error</div>}
 <section class="@(admin ? "content-card" : "panel") mb-4">
     <h2>Thông tin đăng ký</h2>
-    <p>Giá dự kiến: <strong>@PlanDisplay.Price(Model.GiaDeXuat)</strong> · Giá chốt: <strong>@(Model.GiaChot.HasValue ? PlanDisplay.Price(Model.GiaChot) : "Chờ CSKH xác nhận")</strong></p>
-    <p>@(Model.CachApDung == CachApDungGoi.ThayNgay ? "Đổi gói ngay sau thanh toán. Gói hiện tại kết thúc khi cấp gói mới; thời gian còn lại không tự chuyển sang gói mới." : "Nối tiếp sau các gói đã cấp còn thời hạn. Nếu chưa có gói còn thời hạn, gói mới được kích hoạt ngay sau thanh toán.")</p>
+    <p>@(upgrade ? "Giá niêm yết tham khảo" : "Giá dự kiến"): <strong>@PlanDisplay.Price(Model.GiaDeXuat)</strong> · Giá chốt: <strong>@(Model.GiaChot.HasValue ? PlanDisplay.Price(Model.GiaChot) : "Chờ CSKH xác nhận")</strong></p>
+    <p>@(upgrade ? "Nâng cấp ngay sau thanh toán. Gói hiện tại kết thúc khi cấp gói mới; thời gian còn lại không tự chuyển sang gói mới." : "Nối tiếp sau các gói đã cấp còn thời hạn. Nếu chưa có gói còn thời hạn, gói mới được kích hoạt ngay sau thanh toán.")</p>
+    @if (upgrade && Model.DangKyGoi == null)
+    {
+        <p>Phí nâng cấp cần thanh toán: <strong>@(Model.GiaChot.HasValue ? PlanDisplay.Price(Model.GiaChot) : "Chờ CSKH chốt phí nâng cấp")</strong>. Đây là tổng số tiền cần trả cho lần nâng cấp.</p>
+        @if (preview?.GoiHienTai is { } current)
+        { <p>Thay thế gói <strong>@current.GoiDichVu.TenGoi</strong>, hạn cũ @current.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p> }
+        <p>Thời hạn mới: <strong>@terms.SoNgayHieuLuc ngày từ lúc kích hoạt</strong>.
+        @if (preview != null) { <span>Nếu kích hoạt hôm nay, hạn mới dự kiến: <strong>@preview.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm")</strong> (giờ Việt Nam). Ngày hết hạn chính thức được ghi khi CSKH kích hoạt.</span> }</p>
+        @if (Model.NgayKhachXacNhan.HasValue) { <p>Khách đã xác nhận phí và thời hạn mới lúc @Model.NgayKhachXacNhan.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p> }
+    }
     @if(Model.HanThanhToan.HasValue){<p>Hạn thanh toán: @Model.HanThanhToan.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p>}
     @if(Model.DangKyGoi != null){<p><strong>Đã cấp gói:</strong> @Model.DangKyGoi.NgayBatDau.AddHours(7).ToString("dd/MM/yyyy HH:mm") → @Model.DangKyGoi.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p>}
     @if(expired){<p class="text-danger">Yêu cầu đã hết hạn thanh toán. Nếu đã chuyển tiền, hãy nhắn CSKH để đối chiếu; không chuyển thêm tiền cho yêu cầu này.</p>}
     <partial name="~/Areas/Photographer/Views/Shared/_PlanBenefits.cshtml" model="terms" />
 </section>
+@if (!admin && upgrade && Model.TrangThai == TrangThaiYeuCauGoi.ChoThanhToan && !expired && !Model.NgayKhachXacNhan.HasValue)
+{
+    <form asp-area="Photographer" asp-controller="GoiDichVu" asp-action="XacNhanNangCap" method="post" class="panel mb-4">
+        <h2>Xác nhận nâng cấp ngay</h2>
+        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="phienBan" value="@Model.PhienBan" />
+        <label class="d-flex gap-2 mb-3"><input type="checkbox" name="dongY" value="true" required /><span>Tôi đồng ý trả @PlanDisplay.Price(Model.GiaChot) để chuyển sang gói @terms.TenGoi, dùng @terms.SoNgayHieuLuc ngày từ lúc kích hoạt và kết thúc gói hiện tại.</span></label>
+        <button class="btn btn-primary">Xác nhận phí và thời hạn nâng cấp</button>
+    </form>
+}
 @if(admin && Model.TrangThai == TrangThaiYeuCauGoi.ChoTuVan)
 {
     <form asp-area="Admin" asp-controller="YeuCauGoi" asp-action="ChotGia" method="post" class="content-card mb-4">
         <h2>Chốt giá và hướng dẫn thanh toán</h2><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="phienBan" value="@Model.PhienBan" />
-        <div class="mb-3"><label for="quote-price" class="form-label">Giá cuối cùng (VND)</label><input id="quote-price" name="giaChot" class="form-control" type="number" min="0" step="1" required value="@Model.GiaDeXuat" /></div>
+        <div class="mb-3"><label for="quote-price" class="form-label">@(upgrade ? "Phí nâng cấp cần thanh toán (VND)" : "Giá cuối cùng (VND)")</label><input id="quote-price" name="giaChot" class="form-control" type="number" min="0" step="1" required value="@Model.GiaDeXuat" /></div>
         <div class="mb-3"><label for="quote-instructions" class="form-label">Hướng dẫn thanh toán / thông tin đã thống nhất</label><textarea id="quote-instructions" name="huongDan" class="form-control" rows="3" maxlength="1000" required></textarea></div>
         <p class="small muted">Giữ nguyên quyền lợi lúc khách gửi yêu cầu. Giá chốt có hiệu lực 7 ngày và được gửi vào chat; cần đổi giá thì hủy và tạo yêu cầu mới.</p><button class="btn btn-primary">Chốt giá và gửi khách</button>
     </form>
 }
-@if(admin && Model.TrangThai == TrangThaiYeuCauGoi.ChoThanhToan && !expired)
+@if(admin && upgrade && Model.TrangThai == TrangThaiYeuCauGoi.ChoThanhToan && !expired && !Model.NgayKhachXacNhan.HasValue)
+{ <p class="alert alert-info">Chờ khách xác nhận phí nâng cấp và thời hạn mới trước khi cấp gói.</p> }
+@if(admin && Model.TrangThai == TrangThaiYeuCauGoi.ChoThanhToan && !expired && (!upgrade || Model.NgayKhachXacNhan.HasValue))
 {
     <form asp-area="Admin" asp-controller="YeuCauGoi" asp-action="KichHoat" method="post" class="content-card mb-4">
         <h2>Xác nhận thanh toán và cấp gói</h2><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="phienBan" value="@Model.PhienBan" />

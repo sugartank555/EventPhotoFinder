@@ -2,15 +2,23 @@
 @{ ViewData["Title"] = "Đăng ký gói"; }
 <div class="page-heading"><div><span class="eyebrow">ĐĂNG KÝ DỊCH VỤ</span><h1>Đăng ký gói @Model.Goi!.TenGoi</h1><p>Gửi yêu cầu để CSKH xác nhận giá và hướng dẫn thanh toán.</p></div><a asp-action="Index">← Các gói dịch vụ</a></div>
 <div class="panel mb-4"><partial name="_PlanBenefits" model="Model.Goi" /></div>
+@if (Model.DuKien?.GoiHienTai is { } current)
+{
+    <section class="panel mb-4"><h2>Gói hiện tại: @current.GoiDichVu.TenGoi</h2>
+        <p>Hết hạn: @current.NgayHetHan.AddHours(7).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam).</p>
+        <partial name="_PlanBenefits" model="current.GoiDichVu" />
+    </section>
+}
 <form asp-action="DangKy" method="post" class="panel">
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <input type="hidden" asp-for="GoiDichVuId" />
     <div class="mb-3"><label asp-for="CachApDung" class="form-label">Thời điểm áp dụng</label>
         <select asp-for="CachApDung" class="form-select">
-            <option value="0">Nối tiếp sau các gói đã cấp còn thời hạn; chưa có gói thì dùng ngay</option>
-            <option value="1">Đổi gói ngay sau thanh toán — kết thúc gói hiện tại</option>
+            <option value="1">Nâng cấp ngay sau thanh toán — thay thế gói hiện tại</option>
+            <option value="0">Dùng cho kỳ tiếp theo</option>
         </select>
-        <p class="small muted mt-2">Đổi gói ngay: thời gian còn lại của gói cũ không tự chuyển sang gói mới. CSKH sẽ tư vấn giá chênh lệch trước khi bạn thanh toán.</p>
+        <p class="small muted mt-2">Nâng cấp ngay: gói mới có hiệu lực khi CSKH xác nhận thanh toán và kích hoạt, đồng thời kết thúc gói hiện tại. Thời gian còn lại không tự cộng sang gói mới. CSKH chốt phí nâng cấp để bạn xem và xác nhận trước khi thanh toán.</p>
+        <p>Thời hạn gói mới: <strong>@Model.Goi.SoNgayHieuLuc ngày từ lúc kích hoạt</strong>. Nếu kích hoạt ngay hôm nay, hạn mới dự kiến: <strong>@DateTime.UtcNow.AddDays(Model.Goi.SoNgayHieuLuc).AddHours(7).ToString("dd/MM/yyyy HH:mm")</strong> (giờ Việt Nam). Lựa chọn kỳ tiếp theo bắt đầu sau các gói đã cấp.</p>
     </div>
     <div class="mb-3"><label asp-for="GhiChu" class="form-label">Ghi chú cho CSKH</label><textarea asp-for="GhiChu" class="form-control" rows="3" maxlength="1000" placeholder="Nhu cầu sử dụng hoặc câu hỏi về gói…"></textarea></div>
     <label class="d-flex gap-2 mb-3"><input asp-for="DongY" /><span>Tôi đã đọc quyền lợi, thời hạn và cách áp dụng. Giá cuối cùng do CSKH xác nhận; gửi yêu cầu chưa kích hoạt gói.</span></label>

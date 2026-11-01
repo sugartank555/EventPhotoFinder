@@ -8,6 +8,7 @@ using EventPhotoFinder.Models.Enums;
 using EventPhotoFinder.Services.Chat;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using EventPhotoFinder.ViewModels;
 
 namespace EventPhotoFinder.Services.Photographer;
 
@@ -25,6 +26,53 @@ public sealed class PlanRegistrationService(UngDungDbContext db, IHubContext<Cha
         ?? throw new InvalidOperationException("Không đọc được thông tin gói đăng ký.");
     public static bool Pending(YeuCauDangKyGoi request) => request.TrangThai is TrangThaiYeuCauGoi.ChoTuVan or TrangThaiYeuCauGoi.ChoThanhToan;
     public static bool Expired(YeuCauDangKyGoi request) => request.TrangThai == TrangThaiYeuCauGoi.ChoThanhToan && request.HanThanhToan <= DateTime.UtcNow;
+
+    public async Task<PlanChangePreview> PreviewAsync(int studioId, GoiDichVu terms, CachApDungGoi mode, CancellationToken ct)
+    {
+        var current = await PlanSnapshot.ActiveAsync(db, studioId, ct);
+        var start = DateTime.UtcNow;
+        if (mode == CachApDungGoi.SauGoiHienTai)
+        {
+            var last = await db.DangKyGois.Where(x => x.StudioId == studioId && x.TrangThai == TrangThaiDangKyGoi.HoatDong)
+                .Select(x => (DateTime?)x.NgayHetHan).MaxAsync(ct);
+            if (last > start) start = last.Value;
+        }
+        return new(current, start, start.AddDays(terms.SoNgayHieuLuc));
+    }
+
+    private async Task CheckUpgradeAsync(YeuCauDangKyGoi request, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        if (await db.DangKyGois.AnyAsync(x => x.StudioId == request.StudioId &&
+            x.TrangThai == TrangThaiDangKyGoi.HoatDong && x.NgayBatDau > now && x.NgayHetHan > now, ct))
+            throw new PhotographerException("Studio có gói đã được cấp cho kỳ sau. Cần xử lý gói đó trước khi nâng cấp ngay.");
+        var current = await PlanSnapshot.ActiveAsync(db, request.StudioId, ct);
+        if (current?.Id != request.GoiThayTheId)
+            throw new PhotographerException("Gói hiện tại đã thay đổi từ lúc chốt phí. Vui lòng liên hệ CSKH hủy và tạo yêu cầu mới để xác nhận lại.");
+    }
+
+    public async Task AcceptUpgradeAsync(ClaimsPrincipal principal, int id, int version, bool accepted, CancellationToken ct)
+    {
+        var actor = await ActorAsync(principal, false, ct);
+        var studioId = await RequestStudioAsync(id, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var request = await LoadLockedAsync(id, studioId, ct);
+        if (await OwnerIdAsync(request, ct) != actor.Id) throw new PhotographerException("Bạn không có quyền xử lý yêu cầu này.");
+        CheckVersion(request, version);
+        if (request.CachApDung != CachApDungGoi.ThayNgay || request.TrangThai != TrangThaiYeuCauGoi.ChoThanhToan || request.GiaChot == null || Expired(request))
+            throw new PhotographerException("Yêu cầu chưa chốt phí, đã hết hạn hoặc không còn chờ xác nhận nâng cấp.");
+        if (!accepted) throw new PhotographerException("Vui lòng xác nhận phí nâng cấp, thời hạn và quyền lợi mới.");
+        await CheckUpgradeAsync(request, ct);
+        if (request.NgayKhachXacNhan.HasValue) return;
+        request.NgayKhachXacNhan = DateTime.UtcNow;
+        request.PhienBan++;
+        var body = $"#DK{id:D6} — Khách xác nhận phí nâng cấp {PlanDisplay.Price(request.GiaChot)}, gói {Terms(request).TenGoi}, thời hạn {Terms(request).SoNgayHieuLuc} ngày từ lúc kích hoạt; thay thế gói hiện tại.";
+        Audit(request, actor.Id, body);
+        var message = Message(actor, actor.Id, body);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        await NotifyAsync(message, actor, ct);
+    }
 
     private async Task<NguoiDung> ActorAsync(ClaimsPrincipal principal, bool admin, CancellationToken ct)
     {
@@ -69,7 +117,7 @@ public sealed class PlanRegistrationService(UngDungDbContext db, IHubContext<Cha
         db.YeuCauDangKyGois.Add(request);
         await db.SaveChangesAsync(ct);
         var body = $"Yêu cầu đăng ký #DK{request.Id:D6}: {plan.TenGoi} · {plan.SoNgayHieuLuc} ngày · Giá dự kiến: {PlanDisplay.Price(plan.GiaDichVu)}. " +
-            (mode == CachApDungGoi.ThayNgay ? "Đổi gói ngay sau khi thanh toán; gói hiện tại sẽ kết thúc khi gói mới được cấp." : "Nối tiếp sau các gói đã cấp còn thời hạn; nếu chưa có gói thì kích hoạt ngay.") +
+            (mode == CachApDungGoi.ThayNgay ? "Nâng cấp ngay: CSKH chốt phí để khách xác nhận trước khi thanh toán; gói hiện tại sẽ kết thúc khi gói mới được cấp." : "Nối tiếp sau các gói đã cấp còn thời hạn; nếu chưa có gói thì kích hoạt ngay.") +
             (string.IsNullOrEmpty(note) ? "" : $" Ghi chú: {note}");
         Audit(request, actor.Id, body);
         var message = Message(actor, actor.Id, body);
@@ -92,11 +140,17 @@ public sealed class PlanRegistrationService(UngDungDbContext db, IHubContext<Cha
         if (request.TrangThai != TrangThaiYeuCauGoi.ChoTuVan)
             throw new PhotographerException("Chỉ chốt giá cho yêu cầu đang chờ tư vấn. Giá đã chốt không thể sửa; hãy hủy và tạo yêu cầu mới nếu cần.");
         request.GiaChot = price;
+        if (request.CachApDung == CachApDungGoi.ThayNgay)
+        {
+            request.GoiThayTheId = (await PlanSnapshot.ActiveAsync(db, studioId, ct))?.Id;
+            await CheckUpgradeAsync(request, ct);
+        }
         request.HanThanhToan = DateTime.UtcNow.AddDays(7);
         request.TrangThai = TrangThaiYeuCauGoi.ChoThanhToan;
         request.PhienBan++;
         var body = $"#DK{request.Id:D6} — Đã chốt {PlanDisplay.Price(price)} / {Terms(request).SoNgayHieuLuc} ngày. " +
-            $"Hạn thanh toán: {request.HanThanhToan.Value.AddHours(7):dd/MM/yyyy HH:mm} (giờ Việt Nam). {instructions}";
+            $"Hạn thanh toán: {request.HanThanhToan.Value.AddHours(7):dd/MM/yyyy HH:mm} (giờ Việt Nam). " +
+            (request.CachApDung == CachApDungGoi.ThayNgay ? "Đây là tổng phí nâng cấp cần thanh toán. Vui lòng mở chi tiết yêu cầu để xác nhận phí và thời hạn mới trước khi chuyển tiền. Gói mới tính đủ thời hạn từ lúc kích hoạt. " : "") + instructions;
         Audit(request, actor.Id, body);
         var ownerId = await OwnerIdAsync(request, ct);
         var message = Message(actor, ownerId, body);
@@ -117,6 +171,12 @@ public sealed class PlanRegistrationService(UngDungDbContext db, IHubContext<Cha
         if (request.TrangThai != TrangThaiYeuCauGoi.ChoThanhToan || request.GiaChot == null || Expired(request))
             throw new PhotographerException("Yêu cầu chưa chốt giá, đã hết hạn hoặc không còn chờ thanh toán. Không thể kích hoạt.");
         if (!confirmed) throw new PhotographerException("Cần xác nhận đã kiểm tra và nhận đủ tiền, hoặc xác nhận gói miễn phí.");
+        if (request.CachApDung == CachApDungGoi.ThayNgay)
+        {
+            if (!request.NgayKhachXacNhan.HasValue)
+                throw new PhotographerException("Khách cần xác nhận phí nâng cấp và thời hạn mới trước khi cấp gói.");
+            await CheckUpgradeAsync(request, ct);
+        }
         reference = reference?.Trim().ToUpperInvariant();
         if (reference?.Length > 200 || (request.GiaChot > 0 && string.IsNullOrEmpty(reference)))
             throw new PhotographerException("Gói trả phí cần mã giao dịch đã đối chiếu (tối đa 200 ký tự).");

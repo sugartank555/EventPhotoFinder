@@ -20,6 +20,9 @@ public sealed class YeuCauDangKyGoi
     public DateTime NgayTao { get; set; } = DateTime.UtcNow;
     public DateTime? HanThanhToan { get; set; }
     public DateTime? NgayThanhToan { get; set; }
+    public DateTime? NgayKhachXacNhan { get; set; }
+    // Subscription being replaced when the upgrade was quoted; deliberately not a navigation.
+    public int? GoiThayTheId { get; set; }
     [MaxLength(200)] public string? MaGiaoDich { get; set; }
     public int? DangKyGoiId { get; set; }
     public DangKyGoi? DangKyGoi { get; set; }

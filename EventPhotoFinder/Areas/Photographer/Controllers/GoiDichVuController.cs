@@ -12,7 +12,8 @@ public class GoiDichVuController(UngDungDbContext db, PhotographerAlbumService a
     public async Task<IActionResult> DangKy(int goiDichVuId, CancellationToken ct)
     {
         var plan = await Db.GoiDichVus.AsNoTracking().SingleOrDefaultAsync(x => x.Id == goiDichVuId && x.DangHoatDong, ct);
-        return plan == null ? NotFound() : View(new PlanRegistrationForm { GoiDichVuId = plan.Id, Goi = plan });
+        return plan == null ? NotFound() : View(new PlanRegistrationForm { GoiDichVuId = plan.Id, Goi = plan,
+            DuKien = await registrations.PreviewAsync(StudioId, plan, CachApDungGoi.ThayNgay, ct) });
     }
 
     [HttpPost]
@@ -20,6 +21,7 @@ public class GoiDichVuController(UngDungDbContext db, PhotographerAlbumService a
     {
         form.Goi = await Db.GoiDichVus.AsNoTracking().SingleOrDefaultAsync(x => x.Id == form.GoiDichVuId && x.DangHoatDong, ct);
         if (form.Goi == null) return NotFound();
+        form.DuKien = await registrations.PreviewAsync(StudioId, form.Goi, form.CachApDung, ct);
         if (!form.DongY) ModelState.AddModelError(nameof(form.DongY), "Vui lòng xác nhận đã đọc thông tin đăng ký.");
         if (!ModelState.IsValid) return View(form);
         try
@@ -43,7 +45,24 @@ public class GoiDichVuController(UngDungDbContext db, PhotographerAlbumService a
         var request = await Db.YeuCauDangKyGois.AsNoTracking().Include(x => x.DangKyGoi)
             .Include(x => x.LichSu).ThenInclude(x => x.NguoiDung)
             .SingleOrDefaultAsync(x => x.Id == id && x.StudioId == StudioId, ct);
-        return request == null ? NotFound() : View("~/Views/Shared/PlanRequestDetail.cshtml", request);
+        if (request == null) return NotFound();
+        ViewData["PlanPreview"] = await registrations.PreviewAsync(StudioId, PlanRegistrationService.Terms(request), request.CachApDung, ct);
+        return View("~/Views/Shared/PlanRequestDetail.cshtml", request);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> XacNhanNangCap(int id, int phienBan, bool dongY, CancellationToken ct)
+    {
+        if (!await Db.YeuCauDangKyGois.AnyAsync(x => x.Id == id && x.StudioId == StudioId, ct)) return NotFound();
+        try
+        {
+            if (!ModelState.IsValid) throw new PhotographerException("Dữ liệu xác nhận không hợp lệ.");
+            await registrations.AcceptUpgradeAsync(User, id, phienBan, dongY, ct);
+            TempData["ThanhCong"] = "Đã xác nhận nâng cấp. Vui lòng thanh toán theo hướng dẫn của CSKH để kích hoạt.";
+        }
+        catch (PhotographerException ex) { TempData["LoiYeuCau"] = ex.Message; }
+        catch (DbUpdateException) { TempData["LoiYeuCau"] = "Yêu cầu vừa thay đổi. Vui lòng tải lại trang trước khi xác nhận."; }
+        return RedirectToAction(nameof(ChiTietYeuCau), new { id });
     }
 
     [HttpPost]
